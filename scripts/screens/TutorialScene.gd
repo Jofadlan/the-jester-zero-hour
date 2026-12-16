@@ -34,7 +34,7 @@ func _on_next() -> void:
 	btn_next.grab_focus()
 	_index += 1
 	if _index >= SLIDES.size():
-		GameManager.tutorial_done = true
+		GameManager.complete_tutorial()
 		_go_to_royal_hall()
 		return
 	

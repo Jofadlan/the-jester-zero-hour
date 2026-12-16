@@ -23,6 +23,7 @@ buses/default_bus_layout=""
 
 GameManager="*uid://b0gjeggcpnxbu"
 UICorruptionTint="*uid://drdinst07rbb6"
+PauseMenu="*res://scripts/autoload/PauseMenu.gd"
 
 [input]
 

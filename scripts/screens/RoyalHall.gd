@@ -18,6 +18,7 @@ var _dialogue_queue  : Array[String] = []
 var _current_speaker : String = ""
 var _player          : Node   = null
 var _pending_choices : Array  = []
+var _after_popup_close: Callable = Callable()
 
 func _ready():
 	$UI.visible = true
@@ -31,15 +32,22 @@ func _ready():
 	btn_choice_1.hide()
 	btn_choice_2.hide()
 
-	btn_popup_close.pressed.connect(func(): popup_panel.hide())
+	btn_popup_close.pressed.connect(_on_popup_close)
 
 	_refresh_npc_states()
 	_refresh_task_tracker()
 
+	var offer_pending := GameManager.pending_joker_reward >= 0
+
 	# Tampilkan popup sekali saat kembali dari combat yang menang
 	if GameManager.normal_combat_cleared and not GameManager.combat_cleared_popup_shown:
 		GameManager.combat_cleared_popup_shown = true
+		GameManager.save_progress()
 		_show_popup(POPUP_TEXTS["combat_cleared"])
+		if offer_pending:
+			_after_popup_close = _offer_pending_joker_reward
+	elif offer_pending:
+		call_deferred("_offer_pending_joker_reward")
 
 func _on_ready_deferred() -> void:
 	var players = get_tree().get_nodes_in_group("player")
@@ -229,6 +237,7 @@ func _talk_magician():
 	)
 
 func _give_joker_to_player(type: JokerData.JokerType) -> void:
+	GameManager.unlock_joker(type)
 	# Cari slot kosong
 	for i in 2:
 		if GameManager.joker_slots[i] == null:
@@ -345,6 +354,70 @@ func _add_task(lines: Array, text: String, done: bool, active: bool) -> void:
 func _show_popup(text: String) -> void:
 	popup_text.text = text
 	popup_panel.show()
+
+func _on_popup_close() -> void:
+	popup_panel.hide()
+	if _after_popup_close.is_valid():
+		var callback := _after_popup_close
+		_after_popup_close = Callable()
+		callback.call()
+
+func _joker_name(slot_index: int) -> String:
+	var joker = GameManager.joker_slots[slot_index]
+	return joker.display_name if joker != null else "[kosong]"
+
+func _offer_pending_joker_reward() -> void:
+	if GameManager.pending_joker_reward < 0:
+		return
+	var preview = JokerFactory.create_by_type(GameManager.pending_joker_reward)
+	if preview == null:
+		GameManager.pending_joker_reward = -1
+		GameManager.save_progress()
+		return
+	var lines: Array[String] = [
+		"*Sebuah kartu muncul di tanganmu — hadiah dari latihan malam.*",
+		"*" + preview.display_name + "*\n" + preview.description + "\nCost: " + str(preview.jp_cost) + " JP",
+	]
+	var choices: Array = []
+	var empty_index := -1
+	for i in 2:
+		if GameManager.joker_slots[i] == null:
+			empty_index = i
+			break
+	if empty_index == -1:
+		choices.append({
+			"text": "Ganti Slot 1 (" + _joker_name(0) + ")",
+			"action": _equip_pending_joker.bind(0)
+		})
+		choices.append({
+			"text": "Ganti Slot 2 (" + _joker_name(1) + ")",
+			"action": _equip_pending_joker.bind(1)
+		})
+	elif GameManager.joker_slots[0] == null and GameManager.joker_slots[1] == null:
+		choices.append({
+			"text": "Pasang di Slot 1",
+			"action": _equip_pending_joker.bind(0)
+		})
+	else:
+		var occupied := 1 - empty_index
+		choices.append({
+			"text": "Isi Slot " + str(empty_index + 1) + " (kosong)",
+			"action": _equip_pending_joker.bind(empty_index)
+		})
+		choices.append({
+			"text": "Ganti Slot " + str(occupied + 1) + " (" + _joker_name(occupied) + ")",
+			"action": _equip_pending_joker.bind(occupied)
+		})
+	_open_dialogue("The Jester", lines, choices)
+	btn_close.hide()
+
+func _equip_pending_joker(slot_index: int) -> void:
+	var joker = GameManager.take_pending_joker(slot_index)
+	if joker == null:
+		return
+	_refresh_npc_states()
+	_refresh_task_tracker()
+	_show_popup("*" + joker.display_name + "* terpasang di Slot " + str(slot_index + 1) + ".\n\n" + joker.description)
 
 const POPUP_TEXTS = {
 	"priestess_done": "*Suara dari antah berantah...*\n\n\"Ia tidak berkata apa-apa. Tapi tangannya menyodorkan sesuatu.\nMungkin ia tahu lebih banyak dari yang ia tunjukkan.\n\nTemui Raja selanjutnya.\"",

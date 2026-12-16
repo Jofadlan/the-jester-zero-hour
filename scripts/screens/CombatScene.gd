@@ -166,28 +166,9 @@ func _on_card_pressed(card: Card, btn: Button):
 func _on_play_pressed():
 	if selected_cards.is_empty():
 		return
-	
-	var eval_result = evaluator.evaluate(selected_cards)
-	var score = eval_result["score"]
-	
-	if nightly_prowess_active:
-		var upgraded_type = min(eval_result["hand_type"] + 1, 9)
-		var upgraded_base = HandEvaluator.HAND_DATA[upgraded_type]
-		var card_chips = eval_result["chips"] - HandEvaluator.HAND_DATA[eval_result["hand_type"]]["chips"]
-		score = (upgraded_base["chips"] + card_chips) * upgraded_base["mult"]
-		nightly_prowess_active = false
-		hand_type_label.text = "✦ Upgraded! +" + str(score) + " pts"
-	
-	if hidden_sinew_active:
-		var low_card_bonus = 0
-		for card in selected_cards:
-			if card.rank <= Card.Rank.FIVE:
-				low_card_bonus += 15
-		score += low_card_bonus
-		hidden_sinew_active = false
 
 	if late_arrival_active:
-		# Skip hand ini — tidak mengurangi hands_played
+		# Skip hand ini — tidak mengurangi hands_played dan tidak memakan efek Joker lain.
 		late_arrival_active = false
 		hand_type_label.text = "✦ Late Arrival — hand ini tidak dihitung."
 		for card in selected_cards:
@@ -198,7 +179,28 @@ func _on_play_pressed():
 		_render_hand()
 		_update_buttons()
 		_update_joker_display()
-		return  # Early return — tidak tambah hands_played
+		return
+	
+	var eval_result = evaluator.evaluate(selected_cards)
+	var score = eval_result["score"]
+	var nightly_used := false
+	
+	if nightly_prowess_active:
+		var upgraded_type = min(eval_result["hand_type"] + 1, 9)
+		var upgraded_base = HandEvaluator.HAND_DATA[upgraded_type]
+		var card_chips = eval_result["chips"] - HandEvaluator.HAND_DATA[eval_result["hand_type"]]["chips"]
+		score = (upgraded_base["chips"] + card_chips) * upgraded_base["mult"]
+		nightly_prowess_active = false
+		nightly_used = true
+		hand_type_label.text = "✦ Upgraded! +" + str(score) + " pts"
+	
+	if hidden_sinew_active:
+		var low_card_bonus = 0
+		for card in selected_cards:
+			if card.rank <= Card.Rank.FIVE:
+				low_card_bonus += 15
+		score += low_card_bonus
+		hidden_sinew_active = false
 	
 	if oily_torch_used:
 		score *= 2
@@ -208,7 +210,7 @@ func _on_play_pressed():
 	current_score += score
 	hands_played += 1
 	
-	if not nightly_prowess_active:
+	if not nightly_used:
 		hand_type_label.text = HAND_NAMES.get(eval_result["hand_type"], "?") + \
 			"  +  " + str(score) + " pts"
 	
@@ -275,6 +277,7 @@ func _on_discard_pressed():
 
 func _on_jp_changed(current: int, maximum: int):
 	jp_label.text = "JP: " + str(current) + "/" + str(maximum)
+	_update_joker_display()
 
 func _update_ui():
 	var stage_no := current_boss_stage + 1 if is_boss_fight else stage
@@ -305,6 +308,8 @@ func _show_overlay_win():
 	btn_stop.text = "Selesai" if GameManager.story_mode else "Kembali"
 	if not is_boss_fight and GameManager.story_mode:
 		GameManager.normal_combat_cleared = true
+		GameManager.queue_joker_reward()
+		overlay_sub.text += "\nJoker hadiah tersedia di RoyalHall."
 	overlay.visible = true
 	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
 	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
@@ -450,7 +455,6 @@ func activate_joker(slot_index: int) -> bool:
 		
 		JokerData.JokerType.TACTICIANS_SATIRE:
 			_reveal_next_stage_target()
-			hand_type_label.text = "✦ Tactician's Satire — target stage berikutnya terungkap."
 		
 		JokerData.JokerType.THE_LATE_ARRIVAL:
 			late_arrival_active = true
@@ -458,7 +462,6 @@ func activate_joker(slot_index: int) -> bool:
 		
 		JokerData.JokerType.SHADOW_MENTOR:
 			_show_top_deck_preview()
-			hand_type_label.text = "✦ Shadow Mentor — 3 kartu teratas deck terungkap."
 		
 		JokerData.JokerType.VAIN_PRESERVATION:
 			GameManager.add_corruption(8)
@@ -541,6 +544,7 @@ func _show_overlay_boss_next():
 func _show_overlay_boss_defeated():
 	_result = "boss_defeated"
 	GameManager.boss_defeated = true
+	GameManager.save_progress()
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -666,6 +670,7 @@ func _on_tutorial_next():
 
 func _end_tutorial():
 	GameManager.combat_tutorial_done = true
+	GameManager.save_progress()
 	tutorial_panel.visible = false
 	_set_combat_ui_visible(true)
 	btn_play.disabled = true

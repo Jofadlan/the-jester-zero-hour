@@ -82,7 +82,7 @@ static func create_none() -> JokerData:
 	j.description = "???"  # Tetap hidden bahkan setelah revealed — ironi disengaja
 	return j
 
-static func create_by_type(type: JokerData.JokerType) -> JokerData:
+static func create_by_type(type: int) -> JokerData:
 	match type:
 		JokerData.JokerType.THE_INVISIBLE_SEMUT: return create_invisible_semut()
 		JokerData.JokerType.HIDDEN_SINEW:        return create_hidden_sinew()

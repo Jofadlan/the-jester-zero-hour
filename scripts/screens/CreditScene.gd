@@ -23,6 +23,7 @@ func _ready() -> void:
 func _on_next() -> void:
 	_index += 1
 	if _index >= SLIDES.size():
+		GameManager.clear_save()
 		get_tree().change_scene_to_file("res://scenes/screens/MainMenu.tscn")
 		return
 	text_label.text = SLIDES[_index]
