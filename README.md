@@ -10,7 +10,7 @@ Buka `project.godot` di Godot 4.6+, atau:
 godot --path .
 ```
 
-Scene utama: `scenes/MainMenu.tscn`.
+Scene utama: `scenes/screens/MainMenu.tscn`.
 
 ## Kontrol
 
@@ -32,10 +32,24 @@ Mode Endless dari MainMenu langsung masuk `CombatScene` tanpa progres cerita.
 ## Struktur
 
 ```
-scenes/   scene + script per layar (MainMenu, RoyalHall, Prison, CombatScene, dll)
-scripts/  gameplay class: Card, DeckManager, HandEvaluator, Joker*, Boss*, state player
-tests/    cek logika tanpa framework
-asset/    sprite dan tileset
+assets/
+  characters/   sprite player dan NPC
+  environment/  tileset lantai, dinding, dan latar lokasi
+  objects/      objek dekoratif dan animasi (api, dll)
+  tilesets/     tilemap kartu dan palet warna
+scenes/
+  screens/      MainMenu, TutorialScene, CreditScene
+  world/        RoyalHall, Prison
+  combat/       CombatScene
+  entities/     Player, NPC
+scripts/
+  autoload/     GameManager, UICorruptionTint
+  data/         Card, JokerData, JokerFactory, BossData, BossLovers, NarrativePhase
+  systems/      DeckManager, HandEvaluator, JPManager, CardVisual
+  entities/     Player, NPC
+  states/       State, IdleState, JalanState
+  screens/      script controller tiap scene
+tests/          cek logika tanpa framework
 ```
 
 Autoload: `GameManager` (state run) dan `UICorruptionTint` (warna UI ikut corruption).
