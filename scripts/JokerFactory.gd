@@ -70,7 +70,7 @@ static func create_vain_preservation() -> JokerData:
 	j.tier = JokerData.JokerTier.DEBUFF
 	j.jp_cost = 2
 	j.display_name = "Vain Preservation"
-	j.description = "Selamatkan satu NPC di luar combat — tapi corruption naik diam-diam."
+	j.description = "Corruption +8 diam-diam. Tidak ada efek tempur."
 	return j
 
 static func create_none() -> JokerData:

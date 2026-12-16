@@ -55,6 +55,9 @@ var current_stage_effect: String = ""
 var narrative_phases: Array = []
 var current_narrative: NarrativePhase = null
 
+# Hasil akhir combat: "", "win", "lose", "boss_defeated".
+var _result: String = ""
+
 var _tutorial_slides: Array[String] = [
 	"*Suara muncul dari antah berantah, seperti bisikan yang tidak berasal dari mana-mana*\n\n\"Kau punya 7 kartu. Pilih hingga 5 kartu, lalu mainkan kombinasi terbaikmu. Skor akan terakumulasi hingga mencapai target.\n\nJika kartu tidak berguna — buang. Tapi ingat, membuang kartu menghabiskan JP.\"",
 	
@@ -74,60 +77,54 @@ const HAND_NAMES = {
 	8: "Straight Flush", 9: "Royal Flush"}
 
 func _ready():
-	btn_choice1.grab_focus()
-	btn_choice2.grab_focus()
-	btn_continue.grab_focus()
-	btn_stop.grab_focus()
 	evaluator = HandEvaluator.new()
 	jp_manager.jp_changed.connect(_on_jp_changed)
-	
+
 	btn_play.pressed.connect(_on_play_pressed)
 	btn_discard.pressed.connect(_on_discard_pressed)
 	btn_joker1.pressed.connect(_on_joker_slot_pressed.bind(0))
 	btn_joker2.pressed.connect(_on_joker_slot_pressed.bind(1))
 	btn_continue.pressed.connect(_on_continue_pressed)
 	btn_stop.pressed.connect(_on_stop_pressed)
-	
-	btn_play.disabled = true
-	btn_discard.disabled = true
-	overlay.visible = false
-	
 	btn_choice1.pressed.connect(_on_choice_pressed.bind(0))
 	btn_choice2.pressed.connect(_on_choice_pressed.bind(1))
+	btn_tutorial_next.pressed.connect(_on_tutorial_next)
+	btn_tutorial_skip.pressed.connect(_on_tutorial_skip)
+
+	overlay.visible = false
 	narrative_panel.visible = false
-	
+	_set_combat_ui_visible(false)
+
 	# Setup combat berdasarkan mode
 	if GameManager.combat_mode == "boss":
 		setup_boss_combat(BossLovers.create())
 	else:
 		setup_normal_combat()
 		jp_manager.reset_for_duel(GameManager.get_joker_count())
-	
-	if not GameManager.tutorial_done:
-		_show_tutorial()
-		GameManager.complete_tutorial()
-	else:
-		_deal_hand()
-		
+
+	_register_corruption_tint()
 	_update_ui()
 	_update_joker_display()
-	_deal_hand()
-	# ── CORRUPTION TINT REGISTRATION ──
-	# Accent nodes: warna utama yang berubah gold → deep red
+
+	if GameManager.combat_tutorial_done:
+		tutorial_panel.visible = false
+		_set_combat_ui_visible(true)
+		_deal_hand()
+	else:
+		_show_tutorial()
+
+func _register_corruption_tint() -> void:
+	# Accent: warna utama yang berubah gold -> deep red
 	UICorruptionTint.register(score_label,     "theme_override_colors/font_color")
 	UICorruptionTint.register(jp_label,        "theme_override_colors/font_color")
 	UICorruptionTint.register(slot1_name,      "theme_override_colors/font_color")
 	UICorruptionTint.register(slot2_name,      "theme_override_colors/font_color")
- 
-	# Muted nodes: warna sekunder (lebih gelap, berubah lebih subtil)
+
+	# Muted: warna sekunder yang berubah lebih subtil
 	UICorruptionTint.register(hand_type_label, "theme_override_colors/font_color", true)
 	UICorruptionTint.register(target_label,    "theme_override_colors/font_color", true)
- 
-	# Force sync agar warna langsung sesuai corruption saat scene dibuka
+
 	UICorruptionTint.force_sync()
-		
-	btn_tutorial_next.pressed.connect(_on_tutorial_next)
-	_show_tutorial()
 
 func _deal_hand():
 	deck_manager.deal_hand()
@@ -190,15 +187,14 @@ func _on_play_pressed():
 		hidden_sinew_active = false
 
 	if late_arrival_active:
-	# Skip hand ini — tidak mengurangi hands_played
+		# Skip hand ini — tidak mengurangi hands_played
 		late_arrival_active = false
 		hand_type_label.text = "✦ Late Arrival — hand ini tidak dihitung."
 		for card in selected_cards:
 			deck_manager.hand.erase(card)
 			deck_manager.discard_pile.append(card)
-			if not deck_manager.draw_pile.is_empty():
-				deck_manager.hand.append(deck_manager.draw_pile.pop_back())
 		selected_cards.clear()
+		deck_manager.refill_hand()
 		_render_hand()
 		_update_buttons()
 		_update_joker_display()
@@ -222,19 +218,16 @@ func _on_play_pressed():
 		deck_manager.hand.erase(card)
 		deck_manager.discard_pile.append(card)
 
-	# Efek boss stage — buang sisa hand yang tidak dimainkan
-	if current_stage_effect == "discard_random_2":
+	# Efek boss stage — buang sisa hand yang tidak dimainkan.
+	# The Invisible Semut menahan efek ini untuk satu hand.
+	if current_stage_effect == "discard_random_2" and not invisible_semut_active:
 		_apply_discard_random(2)
+	invisible_semut_active = false
 
 	selected_cards.clear()
 
-# Refill hand setelah semua discard selesai
-	while deck_manager.hand.size() < DeckManager.HAND_SIZE:
-		if deck_manager.draw_pile.is_empty():
-			if deck_manager.discard_pile.is_empty():
-				break
-			deck_manager.refill_from_discard()
-		deck_manager.hand.append(deck_manager.draw_pile.pop_back())
+	# Refill hand setelah semua discard selesai
+	deck_manager.refill_hand()
 	
 	_update_ui()
 	_render_hand()
@@ -276,9 +269,7 @@ func _on_discard_pressed():
 	jp_manager.spend_discard(selected_cards.size())
 	deck_manager.discard_cards(selected_cards)
 	selected_cards.clear()
-	for i in range(min(5, deck_manager.draw_pile.size())):
-		if deck_manager.hand.size() < DeckManager.HAND_SIZE:
-			deck_manager.hand.append(deck_manager.draw_pile.pop_back())
+	deck_manager.refill_hand()
 	_render_hand()
 	_update_buttons()
 
@@ -286,15 +277,17 @@ func _on_jp_changed(current: int, maximum: int):
 	jp_label.text = "JP: " + str(current) + "/" + str(maximum)
 
 func _update_ui():
+	var stage_no := current_boss_stage + 1 if is_boss_fight else stage
 	score_label.text = "Score: " + str(current_score) + " / " + str(target_score)
 	target_label.text = "Hands: " + str(hands_played) + "/" + str(max_hands) + \
-		"   Stage: " + str(stage)
+		"   Stage: " + str(stage_no)
 
 func _update_buttons():
 	btn_play.disabled = selected_cards.is_empty()
 	btn_discard.disabled = selected_cards.is_empty() or jp_manager.is_empty()
 
 func _show_overlay_win():
+	_result = "win"
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -305,16 +298,19 @@ func _show_overlay_win():
 		child.queue_free()
 	overlay_title.text = "VICTORY"
 	overlay_sub.text = "Score: " + str(current_score) + " / " + str(target_score)
-	btn_continue.visible = false
+	# Endless lanjut ke stage berikutnya; story kembali ke RoyalHall.
+	btn_continue.visible = not GameManager.story_mode
+	btn_continue.text = "Lanjutkan"
 	btn_stop.visible = true
-	btn_stop.text = "Selesai"
-	if not is_boss_fight:
+	btn_stop.text = "Selesai" if GameManager.story_mode else "Kembali"
+	if not is_boss_fight and GameManager.story_mode:
 		GameManager.normal_combat_cleared = true
 	overlay.visible = true
 	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
 	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
  
 func _show_overlay_lose():
+	_result = "lose"
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -327,14 +323,13 @@ func _show_overlay_lose():
 	# Corruption naik kalau kalah boss
 	if is_boss_fight:
 		GameManager.add_corruption(15)
-		print("[Corruption] Kalah boss +15 → total: ", GameManager.corruption)
 	
 	overlay_title.text = "GAME OVER"
 	overlay_sub.text = "Score: " + str(current_score) + " / " + str(target_score) + \
 		"\nKamu tidak mencapai target dalam " + str(max_hands) + " hands."
 	btn_continue.visible = false
 	btn_stop.visible = true
-	btn_stop.text = "Coba Lagi"
+	btn_stop.text = "Coba Lagi" if is_boss_fight else "Kembali"
 	overlay.visible = true
 	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
 	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
@@ -377,11 +372,18 @@ func _on_continue_pressed():
 		_deal_hand()
 
 func _on_stop_pressed():
-	GameManager.combat_mode = "normal"
-	if is_boss_fight and overlay_title.text == "✦ BOSS DEFEATED":
+	if _result == "boss_defeated":
 		get_tree().change_scene_to_file("res://scenes/CreditScene.tscn")
-	else:
+		return
+	if is_boss_fight and _result == "lose":
+		# Retry boss. Corruption dari kekalahan sebelumnya tetap tersimpan.
+		get_tree().reload_current_scene()
+		return
+	GameManager.combat_mode = "normal"
+	if GameManager.story_mode:
 		get_tree().change_scene_to_file("res://scenes/RoyalHall.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
 
 func _update_joker_display():
 	for i in 2:
@@ -519,6 +521,7 @@ func _check_win():
 		_show_overlay_win()
 
 func _show_overlay_boss_next():
+	_result = "boss_next"
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -536,6 +539,8 @@ func _show_overlay_boss_next():
 	overlay.visible = true
 
 func _show_overlay_boss_defeated():
+	_result = "boss_defeated"
+	GameManager.boss_defeated = true
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -596,9 +601,6 @@ func _on_choice_pressed(choice_index: int):
 	
 	var choice = current_narrative.choices[choice_index]
 	GameManager.add_corruption(choice.corruption_delta)
-	print("[Corruption] Pilihan narrative: ", choice.corruption_delta, \
-		" → total: ", GameManager.corruption, \
-		" (tier: ", GameManager.get_corruption_tier(), ")")
 	
 	current_narrative = null
 	narrative_panel.visible = false
@@ -640,12 +642,12 @@ func _show_top_deck_preview() -> void:
 	hand_type_label.text = "Deck: " + ", ".join(names) + "..."
 
 func _show_tutorial() -> void:
+	_tutorial_index = 0
 	btn_tutorial_next.grab_focus()
 	_set_combat_ui_visible(false)
 	tutorial_panel.visible = true
 	tutorial_text.text = _tutorial_slides[0]
 	btn_tutorial_next.text = "Lanjut ▶"
-	btn_tutorial_skip.pressed.connect(_on_tutorial_skip)
 
 func _on_tutorial_skip() -> void:
 	_end_tutorial()
@@ -663,6 +665,7 @@ func _on_tutorial_next():
 		btn_tutorial_next.text = "Aku mengerti"
 
 func _end_tutorial():
+	GameManager.combat_tutorial_done = true
 	tutorial_panel.visible = false
 	_set_combat_ui_visible(true)
 	btn_play.disabled = true

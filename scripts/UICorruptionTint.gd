@@ -138,14 +138,8 @@ func _apply_to_registered() -> void:
 		var prop: String = entry[1]
 		var use_muted: bool = entry[2]
 		var target_color := current_muted if use_muted else current_accent
+		# theme_override_colors/* bisa di-set langsung lewat set().
 		node.set(prop, target_color)
-		
-		if not is_instance_valid(node):
-			continue
-		
-		# Gunakan set() untuk theme_override agar kompatibel dengan semua Control node
-		if node.has_method("set"):
-			node.set(prop, target_color)
 
 # ─────────────────────────────────────────────
 #  EASING

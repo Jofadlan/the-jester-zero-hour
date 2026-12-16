@@ -129,6 +129,9 @@ func _detect_hand(cards: Array[Card]) -> HandType:
 func _check_straight(sorted_ranks: Array) -> bool:
 	if sorted_ranks.size() != 5:
 		return false
+	# Wheel: A-2-3-4-5 (ACE diurutkan sebagai 14).
+	if sorted_ranks == [2, 3, 4, 5, Card.Rank.ACE]:
+		return true
 	for i in range(1, sorted_ranks.size()):
 		if sorted_ranks[i] - sorted_ranks[i-1] != 1:
 			return false

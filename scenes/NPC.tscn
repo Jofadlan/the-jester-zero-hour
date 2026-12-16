@@ -3,9 +3,6 @@
 [ext_resource type="Script" uid="uid://dw4610qhfuehq" path="res://scripts/NPC.gd" id="1_mhefn"]
 [ext_resource type="Texture2D" uid="uid://bax1qwvp5fvgu" path="res://asset/Priest_Idle.png" id="2_6xvi5"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_6xvi5"]
-size = Vector2(120, 80)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_ktgr7"]
 atlas = ExtResource("2_6xvi5")
 region = Rect2(0, 0, 32, 48)
@@ -114,13 +111,6 @@ offset_top = -40.0
 offset_right = 40.0
 offset_bottom = -17.0
 text = "[E]"
-
-[node name="InteractionZone" type="Area2D" parent="." unique_id=1442023858]
-collision_layer = 0
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractionZone" unique_id=390911068]
-visible = false
-shape = SubResource("RectangleShape2D_6xvi5")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=547943325]
 position = Vector2(1.4210855e-14, -1)

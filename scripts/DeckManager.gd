@@ -25,14 +25,22 @@ func build_deck():
 func shuffle_deck():
 	draw_pile = full_deck.duplicate()
 	draw_pile.shuffle()
+	hand.clear()
+	discard_pile.clear()
 
 func deal_hand():
+	# Sisa hand sebelumnya masuk discard, jangan sampai kartu hilang.
+	discard_pile.append_array(hand)
 	hand.clear()
-	for i in HAND_SIZE:
+	refill_hand()
+
+func refill_hand():
+	while hand.size() < HAND_SIZE:
 		if draw_pile.is_empty():
+			if discard_pile.is_empty():
+				break
 			refill_from_discard()
-		if not draw_pile.is_empty():
-			hand.append(draw_pile.pop_back())
+		hand.append(draw_pile.pop_back())
 
 func discard_cards(cards_to_discard: Array[Card]):
 	for card in cards_to_discard:

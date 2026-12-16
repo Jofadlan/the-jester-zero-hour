@@ -18,7 +18,6 @@ var _dialogue_queue  : Array[String] = []
 var _current_speaker : String = ""
 var _player          : Node   = null
 var _pending_choices : Array  = []
-var _combat_cleared_popup_shown : bool = false
 
 func _ready():
 	$UI.visible = true
@@ -38,8 +37,8 @@ func _ready():
 	_refresh_task_tracker()
 
 	# Tampilkan popup sekali saat kembali dari combat yang menang
-	if GameManager.normal_combat_cleared and not _combat_cleared_popup_shown:
-		_combat_cleared_popup_shown = true
+	if GameManager.normal_combat_cleared and not GameManager.combat_cleared_popup_shown:
+		GameManager.combat_cleared_popup_shown = true
 		_show_popup(POPUP_TEXTS["combat_cleared"])
 
 func _on_ready_deferred() -> void:
@@ -331,7 +330,7 @@ func _refresh_task_tracker() -> void:
 	if not GameManager.normal_combat_cleared:
 		_add_task(lines, "???", false, false)
 	else:
-		_add_task(lines, "Hadapi The Lovers (di Penjara)", false, true)
+		_add_task(lines, "Kalahkan The Lovers (di Penjara)", GameManager.boss_defeated, not GameManager.boss_defeated)
 	
 	task_label.text = "\n".join(lines)
 
@@ -350,6 +349,5 @@ func _show_popup(text: String) -> void:
 const POPUP_TEXTS = {
 	"priestess_done": "*Suara dari antah berantah...*\n\n\"Ia tidak berkata apa-apa. Tapi tangannya menyodorkan sesuatu.\nMungkin ia tahu lebih banyak dari yang ia tunjukkan.\n\nTemui Raja selanjutnya.\"",
 	"emperor_done": "*Suara itu kembali...*\n\n\"Bahkan yang paling keras pun kadang menyerahkan sesuatu tanpa alasan yang jelas.\n\nCari Sang Alkemis. Ia menunggumu.\"",
-	"magician_done": "*Berbisik pelan...*\n\n\"Ia melihat tanganmu. Tangan yang sudah berubah.\n\nLatihan menunggumu di luar. Buktikan bahwa kau lebih dari sekadar badut.\"",
 	"combat_cleared": "*Sesuatu bergeser di udara...*\n\n\"Kau sudah membuktikannya pada dirimu sendiri.\n\nAda sesuatu di ujung sana yang menunggumu. Kau tahu apa itu.\n\nPergi menuju penjara bawah\""
 }

@@ -11,10 +11,10 @@ extends Node2D
 func _ready():
 	$StairExit.body_entered.connect(_on_stair_exit_body_entered)
 	if GameManager.target_spawn_node != "":
-		var player = get_tree().get_nodes_in_group("player")[0]
-		var spawn_point = get_node_or_null(GameManager.target_spawn_node)
-		if player and spawn_point:
-			player.global_position = spawn_point.global_position
+		var players = get_tree().get_nodes_in_group("player")
+		var spawn_point = find_child(GameManager.target_spawn_node, true, false)
+		if players.size() > 0 and spawn_point:
+			players[0].global_position = spawn_point.global_position
 		GameManager.target_spawn_node = ""
 
 	boss_dialogue_panel.hide()
