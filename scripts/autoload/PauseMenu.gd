@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-## Autoload pause menu + inventory kartu.
+## Autoload pause menu + inventory Joker/item.
 ## Esc / ui_cancel membuka/menutup pause. Saat inventory terbuka, Esc kembali ke menu pause.
 
 var _root: Control
@@ -10,21 +10,18 @@ var _btn_resume: Button
 var _btn_inventory: Button
 var _btn_main_menu: Button
 var _btn_quit: Button
-var _btn_sort_rank: Button
-var _btn_sort_suit: Button
 var _btn_inv_back: Button
-var _sort_label: Label
-var _inv_grid: GridContainer
-var _deck: Array[Card] = []
-var _sort_mode: String = "suit"
+var _inv_content: VBoxContainer
 var _paused_scene: Node = null
+
+const COLOR_GOLD := Color(0.788, 0.573, 0.165, 1.0)
+const COLOR_TEXT := Color(0.85, 0.82, 0.74, 1.0)
+const COLOR_MUTED := Color(0.6, 0.55, 0.48, 1.0)
 
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
-	_build_deck()
-	_render_inventory()
 
 func _process(_delta: float) -> void:
 	if _root.visible and get_tree().current_scene != _paused_scene:
@@ -105,38 +102,25 @@ func _build_ui() -> void:
 	header.add_theme_constant_override("separation", 8)
 	inv_vbox.add_child(header)
 	var inv_title := Label.new()
-	inv_title.text = "INVENTORY KARTU"
+	inv_title.text = "INVENTORY"
 	inv_title.add_theme_font_size_override("font_size", 20)
 	header.add_child(inv_title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	_btn_sort_rank = Button.new()
-	_btn_sort_rank.text = "Urut Rank"
-	header.add_child(_btn_sort_rank)
-	_btn_sort_suit = Button.new()
-	_btn_sort_suit.text = "Urut Suit"
-	header.add_child(_btn_sort_suit)
 	_btn_inv_back = Button.new()
 	_btn_inv_back.text = "Kembali"
 	header.add_child(_btn_inv_back)
-	_sort_label = Label.new()
-	_sort_label.text = "Urutan: Suit"
-	inv_vbox.add_child(_sort_label)
+	_btn_inv_back.pressed.connect(_show_menu_panel)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 300)
+	scroll.custom_minimum_size = Vector2(680, 340)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	inv_vbox.add_child(scroll)
-	_inv_grid = GridContainer.new()
-	_inv_grid.columns = 13
-	_inv_grid.add_theme_constant_override("h_separation", 4)
-	_inv_grid.add_theme_constant_override("v_separation", 6)
-	scroll.add_child(_inv_grid)
-
-	_btn_sort_rank.pressed.connect(_set_sort_mode.bind("rank"))
-	_btn_sort_suit.pressed.connect(_set_sort_mode.bind("suit"))
-	_btn_inv_back.pressed.connect(_show_menu_panel)
+	_inv_content = VBoxContainer.new()
+	_inv_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inv_content.add_theme_constant_override("separation", 8)
+	scroll.add_child(_inv_content)
 
 func _make_button(label_text: String, parent: Node) -> Button:
 	var btn := Button.new()
@@ -145,53 +129,99 @@ func _make_button(label_text: String, parent: Node) -> Button:
 	parent.add_child(btn)
 	return btn
 
-func _build_deck() -> void:
-	_deck.clear()
-	for suit in Card.Suit.values():
-		for rank in Card.Rank.values():
-			var card := Card.new()
-			card.suit = suit
-			card.rank = rank
-			_deck.append(card)
+func _clear_inventory_content() -> void:
+	for child in _inv_content.get_children():
+		_inv_content.remove_child(child)
+		child.queue_free()
 
-## Urutkan deck inventory. mode: "rank" atau "suit".
-func get_sorted_cards(mode: String) -> Array[Card]:
-	var cards: Array[Card] = []
-	cards.append_array(_deck)
-	if mode == "rank":
-		cards.sort_custom(func(a, b):
-			if a.rank != b.rank:
-				return a.rank < b.rank
-			return a.suit < b.suit
-		)
-	else:
-		cards.sort_custom(func(a, b):
-			if a.suit != b.suit:
-				return a.suit < b.suit
-			return a.rank < b.rank
-		)
-	return cards
+func _add_inventory_label(text: String, color: Color = COLOR_TEXT, font_size: int = 15) -> Label:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.custom_minimum_size = Vector2(640, 0)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_font_size_override("font_size", font_size)
+	_inv_content.add_child(lbl)
+	return lbl
+
+func _add_joker_entry(header: String, joker: JokerData, action_text: String = "", action: Callable = Callable()) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	_inv_content.add_child(row)
+	if joker == null:
+		var empty := Label.new()
+		empty.text = header + ": [kosong]"
+		empty.add_theme_color_override("font_color", COLOR_MUTED)
+		row.add_child(empty)
+		return
+	var name_label := Label.new()
+	name_label.text = header + ": " + joker.display_name + "  (Cost: " + str(joker.jp_cost) + " JP)"
+	name_label.add_theme_color_override("font_color", COLOR_GOLD)
+	row.add_child(name_label)
+	var desc := Label.new()
+	desc.text = "    " + joker.get_description()
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(600, 0)
+	desc.add_theme_color_override("font_color", COLOR_TEXT)
+	row.add_child(desc)
+	if action_text != "" and action.is_valid():
+		var btn := Button.new()
+		btn.text = action_text
+		btn.pressed.connect(action)
+		row.add_child(btn)
 
 func _render_inventory() -> void:
-	for child in _inv_grid.get_children():
-		_inv_grid.remove_child(child)
-		child.queue_free()
-	for card in get_sorted_cards(_sort_mode):
-		var lbl := Label.new()
-		lbl.text = card.get_display_name()
-		lbl.custom_minimum_size = Vector2(54, 28)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		if card.suit == Card.Suit.HEARTS or card.suit == Card.Suit.DIAMONDS:
-			lbl.add_theme_color_override("font_color", Color(0.9, 0.35, 0.3, 1.0))
-		else:
-			lbl.add_theme_color_override("font_color", Color(0.85, 0.82, 0.7, 1.0))
-		_inv_grid.add_child(lbl)
+	_clear_inventory_content()
 
-func _set_sort_mode(mode: String) -> void:
-	_sort_mode = "rank" if mode == "rank" else "suit"
-	_sort_label.text = "Urutan: " + ("Rank" if _sort_mode == "rank" else "Suit")
+	_add_inventory_label("JOKER TERPASANG", COLOR_GOLD, 17)
+	for i in 2:
+		var joker: JokerData = GameManager.joker_slots[i]
+		_add_joker_entry("Slot " + str(i + 1), joker, "Simpan ke Inventori",
+			_on_slot_to_inventory.bind(i))
+
+	if GameManager.story_mode:
+		_add_inventory_label("INVENTORI (1 SLOT)", COLOR_GOLD, 17)
+		var inv_joker: JokerData = GameManager.joker_inventory
+		if inv_joker == null:
+			_add_inventory_label("Inventori: [kosong]", COLOR_MUTED)
+		else:
+			var name_label := Label.new()
+			name_label.text = inv_joker.display_name + "  (Cost: " + str(inv_joker.jp_cost) + " JP)"
+			name_label.add_theme_color_override("font_color", COLOR_GOLD)
+			_inv_content.add_child(name_label)
+			var desc := Label.new()
+			desc.text = inv_joker.get_description()
+			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			desc.custom_minimum_size = Vector2(640, 0)
+			desc.add_theme_color_override("font_color", COLOR_TEXT)
+			_inv_content.add_child(desc)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			_inv_content.add_child(row)
+			for i in 2:
+				var btn := Button.new()
+				btn.text = "Pasang ke Slot " + str(i + 1)
+				btn.pressed.connect(_on_equip_inventory.bind(i))
+				row.add_child(btn)
+
+	_add_inventory_label("ITEM", COLOR_GOLD, 17)
+	_add_inventory_label("Belum ada item.", COLOR_MUTED)
+
+func _refresh_paused_scene_jokers() -> void:
+	if _paused_scene != null and _paused_scene.has_method("_update_joker_display"):
+		_paused_scene._update_joker_display()
+
+func _on_equip_inventory(slot_index: int) -> void:
+	if GameManager.equip_inventory_joker(slot_index) == null:
+		return
 	_render_inventory()
+	_refresh_paused_scene_jokers()
+
+func _on_slot_to_inventory(slot_index: int) -> void:
+	if GameManager.move_slot_to_inventory(slot_index) == null:
+		return
+	_render_inventory()
+	_refresh_paused_scene_jokers()
 
 func _open_pause() -> void:
 	_paused_scene = get_tree().current_scene
@@ -207,9 +237,10 @@ func _resume() -> void:
 	_paused_scene = null
 
 func _open_inventory() -> void:
+	_render_inventory()
 	_menu_center.visible = false
 	_inv_center.visible = true
-	_btn_sort_rank.grab_focus()
+	_btn_inv_back.grab_focus()
 
 func _show_menu_panel() -> void:
 	_inv_center.visible = false

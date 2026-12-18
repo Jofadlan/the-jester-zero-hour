@@ -13,6 +13,9 @@ var unlocked_jokers: Array[int] = []
 # Joker yang terpasang (maksimal 2).
 var joker_slots: Array = [null, null]
 
+# 1 slot inventori Joker di story mode.
+var joker_inventory: JokerData = null
+
 # Corruption meter (0–100). Disembunyikan dari player.
 var corruption: int = 0
 
@@ -79,10 +82,21 @@ func get_joker_count() -> int:
 func has_empty_joker_slot() -> bool:
 	return joker_slots[0] == null or joker_slots[1] == null
 
-## Antrikan Joker hadiah untuk kemenangan combat normal berikutnya.
+## Antrikan Joker hadiah acak untuk kemenangan combat normal berikutnya.
 func queue_joker_reward() -> void:
-	pending_joker_reward = STORY_JOKER_REWARDS[combat_wins % STORY_JOKER_REWARDS.size()]
+	var candidates: Array[int] = []
+	for joker_type in STORY_JOKER_REWARDS:
+		if not unlocked_jokers.has(joker_type):
+			candidates.append(joker_type)
+	if candidates.is_empty():
+		candidates = STORY_JOKER_REWARDS.duplicate()
+	pending_joker_reward = candidates.pick_random()
 	combat_wins += 1
+	save_progress()
+
+## Tawarkan Joker (mis. hadiah NPC) lewat alur pending reward.
+func offer_joker(joker_type: int) -> void:
+	pending_joker_reward = joker_type
 	save_progress()
 
 ## Pasang Joker hadiah ke slot yang dipilih (0 atau 1).
@@ -101,8 +115,52 @@ func take_pending_joker(slot_index: int) -> JokerData:
 	save_progress()
 	return joker
 
+## Simpan Joker hadiah ke slot inventori (1 slot).
+func store_pending_joker() -> JokerData:
+	if pending_joker_reward < 0:
+		return null
+	var reward_type := pending_joker_reward
+	var joker := JokerFactory.create_by_type(reward_type)
+	pending_joker_reward = -1
+	if joker == null:
+		save_progress()
+		return null
+	joker.reveal()
+	joker_inventory = joker
+	unlock_joker(reward_type)
+	save_progress()
+	return joker
+
+## Tolak Joker hadiah: tidak masuk slot/inventori/koleksi.
+func decline_pending_joker() -> void:
+	pending_joker_reward = -1
+	save_progress()
+
+## Pasang Joker dari inventori ke slot; Joker lama pindah ke inventori.
+func equip_inventory_joker(slot_index: int) -> JokerData:
+	if joker_inventory == null:
+		return null
+	var idx: int = clamp(slot_index, 0, 1)
+	var incoming: JokerData = joker_inventory
+	joker_inventory = joker_slots[idx]
+	joker_slots[idx] = incoming
+	save_progress()
+	return incoming
+
+## Pindahkan Joker dari slot ke inventori; tukar jika inventori terisi.
+func move_slot_to_inventory(slot_index: int) -> JokerData:
+	var idx: int = clamp(slot_index, 0, 1)
+	if joker_slots[idx] == null:
+		return null
+	var outgoing: JokerData = joker_slots[idx]
+	joker_slots[idx] = joker_inventory
+	joker_inventory = outgoing
+	save_progress()
+	return outgoing
+
 func reset_progress() -> void:
 	joker_slots = [null, null]
+	joker_inventory = null
 	corruption = 0
 	talked_to_priestess = false
 	talked_to_emperor = false
@@ -176,6 +234,8 @@ func save_progress() -> void:
 		var joker = joker_slots[i]
 		var joker_type := int(joker.joker_type) if joker != null else -1
 		cfg.set_value("jokers", "slot%d" % i, joker_type)
+	cfg.set_value("jokers", "inventory",
+		int(joker_inventory.joker_type) if joker_inventory != null else -1)
 	cfg.save(save_path)
 
 func load_progress() -> bool:
@@ -202,6 +262,13 @@ func load_progress() -> bool:
 				joker.reveal()
 				joker_slots[i] = joker
 				unlock_joker(joker_type)
+	var inv_type := int(cfg.get_value("jokers", "inventory", -1))
+	if inv_type >= 0:
+		var inv_joker := JokerFactory.create_by_type(inv_type)
+		if inv_joker != null:
+			inv_joker.reveal()
+			joker_inventory = inv_joker
+			unlock_joker(inv_type)
 	combat_mode = "normal"
 	target_spawn_node = ""
 	UICorruptionTint.force_sync()

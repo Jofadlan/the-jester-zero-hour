@@ -55,6 +55,32 @@ func _run() -> void:
 	for j in gm.joker_slots:
 		j.reveal()
 	var scene = await _make_scene()
+	# --- sort hand by rank / suit saat combat ---
+	scene.sort_hand("rank")
+	var rank_sorted_ok := true
+	for i in range(1, scene.deck_manager.hand.size()):
+		var prev_card: Card = scene.deck_manager.hand[i - 1]
+		var cur_card: Card = scene.deck_manager.hand[i]
+		if prev_card.rank > cur_card.rank:
+			rank_sorted_ok = false
+		elif prev_card.rank == cur_card.rank and prev_card.suit > cur_card.suit:
+			rank_sorted_ok = false
+	_check(rank_sorted_ok, "Sort hand by rank harus urut rank lalu suit")
+	scene.sort_hand("suit")
+	var suit_sorted_ok := true
+	for i in range(1, scene.deck_manager.hand.size()):
+		var prev_card: Card = scene.deck_manager.hand[i - 1]
+		var cur_card: Card = scene.deck_manager.hand[i]
+		if prev_card.suit > cur_card.suit:
+			suit_sorted_ok = false
+		elif prev_card.suit == cur_card.suit and prev_card.rank > cur_card.rank:
+			suit_sorted_ok = false
+	_check(suit_sorted_ok, "Sort hand by suit harus urut suit lalu rank")
+	_check(scene.hand_container.get_child_count() == 7, "Hand tetap 7 kartu setelah sort")
+	# Kembalikan urutan acak supaya test efek tidak bergantung urutan.
+	scene.deck_manager.hand.shuffle()
+	scene.hand_sort_mode = ""
+	scene._render_hand()
 	var card = scene.deck_manager.hand[0]
 
 	# Tactician's Satire: label tidak boleh tertimpa
@@ -146,6 +172,22 @@ func _run() -> void:
 	_check(scene.activate_joker(0), "Vain Preservation harus bisa aktif")
 	_check(gm.corruption == 8, "Vain Preservation harus menambah corruption 8, dapat " + str(gm.corruption))
 
+	# --- hadiah Joker combat normal acak, bukan berurut ---
+	gm.story_mode = false
+	gm.pending_joker_reward = -1
+	gm.combat_wins = 0
+	gm.unlocked_jokers.clear()
+	seed(12345)
+	var seen_rewards := {}
+	for i in 12:
+		gm.queue_joker_reward()
+		seen_rewards[gm.pending_joker_reward] = true
+	_check(seen_rewards.size() > 1, "Hadiah Joker combat harus acak, bukan berurut")
+	for reward_type in seen_rewards.keys():
+		_check(gm.STORY_JOKER_REWARDS.has(reward_type), "Hadiah harus dari pool story")
+	gm.pending_joker_reward = -1
+	gm.combat_wins = 0
+
 	# --- kalah normal: tombol Kembali, corruption tidak naik ---
 	scene._show_overlay_lose()
 	_check(scene.overlay.visible, "Overlay kalah harus tampil")
@@ -185,6 +227,31 @@ func _run() -> void:
 	gm.unlocked_jokers.clear()
 	gm.load_profile()
 	_check(gm.unlocked_jokers.has(expected_reward), "Unlocked Joker harus tersimpan di profile")
+
+	# --- simpan hadiah ke inventori + persist ---
+	gm.joker_slots = [null, null]
+	gm.joker_inventory = null
+	gm.pending_joker_reward = JokerData.JokerType.NIGHTLY_PROWESS
+	var stored = gm.store_pending_joker()
+	_check(stored != null and gm.joker_inventory != null, "Hadiah harus bisa disimpan di inventori")
+	_check(gm.joker_inventory.joker_type == JokerData.JokerType.NIGHTLY_PROWESS,
+		"Joker tersimpan harus sesuai tipe hadiah")
+	_check(gm.pending_joker_reward == -1, "Pending harus kosong setelah disimpan")
+	_check(gm.unlocked_jokers.has(JokerData.JokerType.NIGHTLY_PROWESS),
+		"Joker yang disimpan harus masuk koleksi")
+	gm.reset_progress()
+	_check(gm.load_progress(), "load_progress dengan inventori harus berhasil")
+	_check(gm.joker_inventory != null and gm.joker_inventory.joker_type == JokerData.JokerType.NIGHTLY_PROWESS,
+		"Joker inventori harus tersimpan di save")
+
+	# --- tolak hadiah ---
+	gm.joker_inventory = null
+	gm.pending_joker_reward = JokerData.JokerType.THE_OILY_TORCH
+	gm.decline_pending_joker()
+	_check(gm.pending_joker_reward == -1, "Pending harus kosong setelah ditolak")
+	_check(gm.joker_inventory == null and gm.joker_slots[0] == null, "Joker ditolak tidak masuk mana pun")
+	_check(not gm.unlocked_jokers.has(JokerData.JokerType.THE_OILY_TORCH),
+		"Joker ditolak tidak boleh masuk koleksi")
 
 	gm.clear_save()
 	gm.save_path = old_path

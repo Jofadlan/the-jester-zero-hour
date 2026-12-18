@@ -17,6 +17,8 @@ func enter():
 		animasi.play("idle_bawah")
 
 func physics_update(_delta):
+	if player.movement_locked:
+		return
 	# kalau ada input, pindah ke JalanState
 	if Input.is_action_pressed("ui_right") \
 	or Input.is_action_pressed("ui_left") \

@@ -21,45 +21,60 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# --- Inventory: sort by rank dan by suit ---
-	var by_rank: Array = pause.get_sorted_cards("rank")
-	_check(by_rank.size() == 52, "Inventory harus berisi 52 kartu")
-	var rank_ok := true
-	for i in range(1, by_rank.size()):
-		if by_rank[i - 1].rank > by_rank[i].rank:
-			rank_ok = false
-		elif by_rank[i - 1].rank == by_rank[i].rank and by_rank[i - 1].suit > by_rank[i].suit:
-			rank_ok = false
-	_check(rank_ok, "Sort by rank harus urut rank lalu suit")
-	_check(by_rank[0].rank == Card.Rank.TWO and by_rank[51].rank == Card.Rank.ACE,
-		"Sort by rank harus mulai 2 dan berakhir A")
-
-	var by_suit: Array = pause.get_sorted_cards("suit")
-	var suit_ok := true
-	for i in range(1, by_suit.size()):
-		if by_suit[i - 1].suit > by_suit[i].suit:
-			suit_ok = false
-		elif by_suit[i - 1].suit == by_suit[i].suit and by_suit[i - 1].rank > by_suit[i].rank:
-			suit_ok = false
-	_check(suit_ok, "Sort by suit harus urut suit lalu rank")
-	_check(by_suit[0].suit == Card.Suit.HEARTS and by_suit[51].suit == Card.Suit.SPADES,
-		"Sort by suit harus mulai Hearts dan berakhir Spades")
-
-	pause._set_sort_mode("rank")
-	_check(pause._sort_label.text == "Urutan: Rank", "Label sort rank salah")
-	_check(pause._inv_grid.get_child_count() == 52, "Grid inventory harus menampilkan 52 kartu")
-	pause._set_sort_mode("suit")
-	_check(pause._sort_label.text == "Urutan: Suit", "Label sort suit salah")
-
-	# --- Pause menu buka/tutup dan inventory ---
+	# --- Pause menu buka/tutup ---
 	pause._open_pause()
 	_check(paused and pause._root.visible, "Pause harus menghentikan tree dan menampilkan menu")
+	pause._resume()
+	_check(not paused and not pause._root.visible, "Resume harus melanjutkan game")
+
+	# --- Inventory berisi Joker + slot inventori, bukan deck kartu ---
+	var old_save = gm.save_path
+	gm.save_path = "user://test_ui_save.cfg"
+	gm.clear_save()
+	gm.reset_progress()
+	gm.story_mode = true
+	gm.joker_slots = [
+		JokerFactory.create_by_type(JokerData.JokerType.NIGHTLY_PROWESS),
+		null,
+	]
+	gm.joker_slots[0].reveal()
+	gm.joker_inventory = JokerFactory.create_by_type(JokerData.JokerType.THE_OILY_TORCH)
+	gm.joker_inventory.reveal()
 	pause._open_inventory()
 	_check(pause._inv_center.visible and not pause._menu_center.visible, "Inventory harus terbuka dari pause")
+	var inv_text := ""
+	for child in pause._inv_content.get_children():
+		if child is Label:
+			inv_text += child.text + "\n"
+		for sub in child.get_children():
+			if sub is Label:
+				inv_text += sub.text + "\n"
+	_check(inv_text.contains("Nightly Prowess"), "Inventory harus menampilkan Joker terpasang")
+	_check(inv_text.contains("The Oily Torch"), "Inventory harus menampilkan Joker di slot inventori")
+	_check(inv_text.contains("Belum ada item"), "Inventory harus punya bagian item")
+	_check(not inv_text.contains("2♥") and not inv_text.contains("A♠"),
+		"Inventory tidak boleh menampilkan isi deck kartu")
+
+	# Tukar Joker inventori ke slot kosong.
+	pause._on_equip_inventory(1)
+	_check(gm.joker_slots[1] != null and gm.joker_slots[1].joker_type == JokerData.JokerType.THE_OILY_TORCH,
+		"Joker inventori harus bisa dipasang ke slot 2")
+	_check(gm.joker_inventory == null, "Slot inventori harus kosong setelah dipasang ke slot kosong")
+	# Simpan Joker slot 1 ke inventori.
+	pause._on_slot_to_inventory(0)
+	_check(gm.joker_inventory != null and gm.joker_inventory.joker_type == JokerData.JokerType.NIGHTLY_PROWESS,
+		"Joker slot 1 harus bisa disimpan ke inventori")
+	_check(gm.joker_slots[0] == null, "Slot 1 harus kosong setelah disimpan")
+
 	pause._show_menu_panel()
 	_check(pause._menu_center.visible and not pause._inv_center.visible, "Kembali harus ke panel pause")
 	pause._resume()
 	_check(not paused and not pause._root.visible, "Resume harus melanjutkan game")
+
+	gm.clear_save()
+	gm.save_path = old_save
+	gm.reset_progress()
+	gm.story_mode = false
 
 	# --- Endless: profil persist dan pilih maksimal 2 Joker ---
 	var old_profile_path = gm.profile_path
@@ -95,5 +110,5 @@ func _run() -> void:
 		print("FAIL: test_ui")
 		quit(1)
 	else:
-		print("OK: PauseMenu + Inventory sort + Endless Joker picker")
+		print("OK: PauseMenu + Inventory Joker + Endless Joker picker")
 		quit(0)

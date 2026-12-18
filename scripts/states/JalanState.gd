@@ -8,6 +8,10 @@ const ARAH_MAP = {
 }
 
 func physics_update(_delta):
+	if player.movement_locked:
+		player.vel = Vector2.ZERO
+		player.change_state("idle")
+		return
 	player.vel = Vector2.ZERO
 	var animasi = player.get_animasi()
 	var jalan = false

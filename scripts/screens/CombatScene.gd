@@ -7,6 +7,8 @@ extends Node2D
 @onready var hand_container = $UI/HandContainer
 @onready var btn_play = $UI/BtnPlayHand
 @onready var btn_discard = $UI/BtnDiscard
+@onready var btn_sort_rank = $UI/BtnSortRank
+@onready var btn_sort_suit = $UI/BtnSortSuit
 @onready var overlay = $UI/Overlay
 @onready var overlay_title = $UI/Overlay/VBoxContainer/Title
 @onready var overlay_sub = $UI/Overlay/VBoxContainer/Sub
@@ -38,6 +40,7 @@ var target_score: int = 300
 var hands_played: int = 0
 var max_hands: int = 4
 var stage: int = 1
+var hand_sort_mode: String = ""
 
 #joker
 var nightly_prowess_active: bool = false
@@ -82,6 +85,8 @@ func _ready():
 
 	btn_play.pressed.connect(_on_play_pressed)
 	btn_discard.pressed.connect(_on_discard_pressed)
+	btn_sort_rank.pressed.connect(sort_hand.bind("rank"))
+	btn_sort_suit.pressed.connect(sort_hand.bind("suit"))
 	btn_joker1.pressed.connect(_on_joker_slot_pressed.bind(0))
 	btn_joker2.pressed.connect(_on_joker_slot_pressed.bind(1))
 	btn_continue.pressed.connect(_on_continue_pressed)
@@ -133,12 +138,17 @@ func _deal_hand():
 	_update_buttons()
 
 func _render_hand():
+	if hand_sort_mode != "":
+		_apply_hand_sort()
 	for child in hand_container.get_children():
+		hand_container.remove_child(child)
 		child.queue_free()
 	for card in deck_manager.hand:
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(64, 80)
 		btn.text = ""
+		if card in selected_cards:
+			btn.modulate = Color(1.5, 1.2, 0.3)
 
 		var sprite = Sprite2D.new()
 		sprite.texture = card_sheet
@@ -149,6 +159,31 @@ func _render_hand():
 
 		btn.pressed.connect(_on_card_pressed.bind(card, btn))
 		hand_container.add_child(btn)
+
+## Urutkan kartu di hand berdasarkan rank atau suit. Hanya saat combat.
+func sort_hand(mode: String) -> void:
+	if mode != "rank" and mode != "suit":
+		return
+	hand_sort_mode = mode
+	_apply_hand_sort()
+	_render_hand()
+
+func _apply_hand_sort() -> void:
+	var cards: Array[Card] = []
+	cards.append_array(deck_manager.hand)
+	if hand_sort_mode == "rank":
+		cards.sort_custom(func(a, b):
+			if a.rank != b.rank:
+				return a.rank < b.rank
+			return a.suit < b.suit
+		)
+	elif hand_sort_mode == "suit":
+		cards.sort_custom(func(a, b):
+			if a.suit != b.suit:
+				return a.suit < b.suit
+			return a.rank < b.rank
+		)
+	deck_manager.hand = cards
 func _on_card_pressed(card: Card, btn: Button):
 	if card in selected_cards:
 		selected_cards.erase(card)
@@ -683,3 +718,5 @@ func _set_combat_ui_visible(visible: bool) -> void:
 	joker_panel.visible = visible  # $UI/JokerPanel
 	btn_play.visible = visible
 	btn_discard.visible = visible
+	btn_sort_rank.visible = visible
+	btn_sort_suit.visible = visible

@@ -24,14 +24,14 @@ Scene utama: `scenes/screens/MainMenu.tscn`.
 ## Alur Game
 
 1. MainMenu → Story → `TutorialScene` → `RoyalHall`.
-2. Bicara dengan Priestess → Emperor → Magician untuk dapat Joker dan buka combat.
-3. Menang combat normal → dapat hadiah Joker (pilih/swap slot) → `Prison` → boss The Lovers.
+2. Bicara dengan Priestess → Emperor → Magician untuk dapat Joker dan buka combat. Setiap Joker baru bisa dipasang, disimpan di 1 slot inventori, atau ditolak.
+3. Menang combat normal → dapat hadiah Joker acak (pilih slot/inventori/tolak) → `Prison` → boss The Lovers.
 4. Menang boss → `CreditScene`.
 5. Progres story tersimpan otomatis; `Lanjutkan Story` di MainMenu melanjutkan save terakhir.
 
 Mode Endless dari MainMenu membuka layar pemilihan Joker: pilih maksimal 2 Joker dari koleksi yang sudah pernah didapat di Story, lalu masuk `CombatScene` tanpa progres cerita.
 
-Menu pause (`Esc`) tersedia di scene gameplay dan berisi Inventory kartu (52 kartu) dengan tombol `Urut Rank` dan `Urut Suit`.
+Menu pause (`Esc`) tersedia di scene gameplay dan berisi Inventory Joker (slot aktif + 1 slot inventori story + bagian item) tanpa sort. Sort kartu (`Urut Rank` / `Urut Suit`) ada di layar combat untuk mengurutkan hand. Dialog dan popup mengunci gerak player; tombol pilihan/popup bisa dipilih dengan Enter.
 
 ## Struktur
 
@@ -77,7 +77,7 @@ godot --headless --path . --script res://tests/test_ui.gd
 - **Combat**: 7 kartu, pilih maksimal 5, kombinasi poker dihitung `(chips + kartu) × mult`.
 - **JP**: resource untuk discard dan mengaktifkan Joker. `10 + 4 × jumlah Joker`.
 - **Corruption**: 0–100, tersembunyi. Mengubah tier dialog NPC dan warna UI.
-- **Joker**: 2 slot, efek per hand. Nightly Prowess dan The Oily Torch didapat dari NPC; enam Joker lain didapat bergiliran dari hadiah kemenangan combat normal di story mode. Saat slot penuh, pilih slot yang diganti.
+- **Joker**: 2 slot aktif + 1 slot inventori (story). Nightly Prowess dan The Oily Torch didapat dari NPC; enam Joker lain didapat secara acak dari hadiah kemenangan combat normal di story mode. Setiap tawaran Joker bisa ditolak, dipasang langsung, atau disimpan di inventori; Joker bisa ditukar lewat menu pause.
 - **Koleksi Joker**: Joker yang pernah didapat di Story tersimpan permanen di `user://profile.cfg` dan bisa dipilih untuk Endless Mode.
 - **Save**: otomatis ke `user://savegame.cfg` selama story mode; dihapus saat memulai Story baru atau setelah CreditScene selesai.
 

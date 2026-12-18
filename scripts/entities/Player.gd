@@ -6,6 +6,7 @@ var state: State
 var states = {}
 var vel = Vector2.ZERO
 var arah_terakhir = Vector2.RIGHT
+var movement_locked: bool = false
 
 func _ready():
 	states["idle"] = load("res://scripts/states/IdleState.gd").new()
@@ -17,6 +18,14 @@ func _ready():
 	add_to_group("player")
 	change_state("idle")
 
+func set_movement_locked(locked: bool) -> void:
+	movement_locked = locked
+	if locked:
+		vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		if state != null and state != states.get("idle"):
+			change_state("idle")
+
 func get_animasi():
 	return $AnimatedSprite2D
 
@@ -27,6 +36,10 @@ func change_state(new_state):
 	state.enter()
 
 func _physics_process(_delta):
+	if movement_locked:
+		vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		return
 	state.physics_update(_delta)
 	velocity = vel
 	move_and_slide()

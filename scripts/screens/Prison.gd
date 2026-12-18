@@ -8,6 +8,8 @@ extends Node2D
 @onready var boss_dialogue_text  : Label          = $UIPopUp/BossDialoguePanel/Vbox/BossText
 @onready var btn_boss_confirm    : Button         = $UIPopUp/BossDialoguePanel/Vbox/BtnConfirm
 
+var _player: Node = null
+
 func _ready():
 	$StairExit.body_entered.connect(_on_stair_exit_body_entered)
 	if GameManager.target_spawn_node != "":
@@ -17,15 +19,21 @@ func _ready():
 			players[0].global_position = spawn_point.global_position
 		GameManager.target_spawn_node = ""
 
+	var players_now = get_tree().get_nodes_in_group("player")
+	if players_now.size() > 0:
+		_player = players_now[0]
+
 	boss_dialogue_panel.hide()
 	btn_boss_confirm.pressed.connect(_on_boss_confirm)
 	boss_zone.body_entered.connect(_on_boss_zone_entered)
 	_refresh_boss_area()
 
-
+func _set_player_locked(locked: bool) -> void:
+	if _player != null and _player.has_method("set_movement_locked"):
+		_player.set_movement_locked(locked)
 
 func _on_stair_exit_body_entered(body):
-	if body.is_in_group("player"):
+	if body.is_in_group("player") and not boss_dialogue_panel.visible:
 		get_tree().change_scene_to_file("res://scenes/world/RoyalHall.tscn")
 
 func _refresh_boss_area() -> void:
@@ -37,6 +45,8 @@ func _on_boss_zone_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
 	if not GameManager.normal_combat_cleared:
+		return
+	if boss_dialogue_panel.visible:
 		return
 	_show_boss_dialogue()
 
@@ -50,8 +60,11 @@ func _show_boss_dialogue() -> void:
 		"Apakah kau siap menghadapinya?\""
 	)
 	boss_dialogue_panel.show()
+	_set_player_locked(true)
+	btn_boss_confirm.grab_focus()
 
 func _on_boss_confirm() -> void:
+	_set_player_locked(false)
 	boss_dialogue_panel.hide()
 	GameManager.combat_mode = "boss"
 	get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
