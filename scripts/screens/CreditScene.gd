@@ -12,7 +12,7 @@ const SLIDES: Array[String] = [
 
 	"*Suara itu terdengar lebih jauh dari biasanya...*\n\n\"Perjalanan ini baru saja dimulai.\nMasih ada dua puluh tahun yang harus kau jalani.\n\nDan pilihan-pilihan yang belum kau buat.\"",
 
-	"*Keheningan.*\n\n\"Kau tahu apa yang lucu dari semua ini?\n\nKau masih belum tahu siapa kau sebenarnya.\"\n\n— The World (XXI)",
+	"*Keheningan.*\n\n\"Kau tahu apa yang lucu dari semua ini?\n\nKau masih belum tahu siapa kau sebenarnya.\"\n\n— The World (XXI)\n\nAset UI, suara, dan VFX: Crisp Quest Free Theme, Crisp UI Sounds Free, Crisp Juice Free by Anipixels (CC BY 4.0).",
 ]
 
 func _ready() -> void:

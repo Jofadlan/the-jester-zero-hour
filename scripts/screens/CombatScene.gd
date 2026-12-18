@@ -33,6 +33,10 @@ extends Node2D
 @export var card_sheet: Texture2D
 @onready var btn_tutorial_skip: Button = $UI/TutorialPanel/VBoxContainer/BtnSkip
 
+const FX_STAR := preload("res://addons/crisp_juice_free/scenes/star_burst_gold.tscn")
+const FX_CONFETTI := preload("res://addons/crisp_juice_free/scenes/confetti_burst_01.tscn")
+const FX_SHOCKWAVE := preload("res://addons/crisp_juice_free/scenes/ring_shockwave_white.tscn")
+
 var evaluator: HandEvaluator
 var selected_cards: Array[Card] = []
 var current_score: int = 0
@@ -78,6 +82,12 @@ const HAND_NAMES = {
 	3: "Three of a Kind", 4: "Straight", 5: "Flush",
 	6: "Full House", 7: "Four of a Kind",
 	8: "Straight Flush", 9: "Royal Flush"}
+
+func _spawn_fx(scene: PackedScene, at: Vector2, scale_by: float = 1.0) -> void:
+	CrispVfx.spawn(scene, $UI, at, scale_by)
+
+func _overlay_center() -> Vector2:
+	return get_viewport().get_visible_rect().size * 0.5
 
 func _ready():
 	evaluator = HandEvaluator.new()
@@ -270,6 +280,7 @@ func _on_play_pressed():
 	_render_hand()
 	_update_buttons()
 	_update_joker_display()
+	_spawn_fx(FX_STAR, score_label.global_position + Vector2(60, 18), 0.55)
 	
 	# Cek apakah ada narrative phase yang harus ditrigger
 	if is_boss_fight:
@@ -326,6 +337,8 @@ func _update_buttons():
 
 func _show_overlay_win():
 	_result = "win"
+	CrispSfx.play("confirm")
+	_spawn_fx(FX_CONFETTI, _overlay_center(), 1.4)
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -351,6 +364,8 @@ func _show_overlay_win():
  
 func _show_overlay_lose():
 	_result = "lose"
+	CrispSfx.play("error")
+	_spawn_fx(FX_SHOCKWAVE, _overlay_center(), 1.6)
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -560,6 +575,8 @@ func _check_win():
 
 func _show_overlay_boss_next():
 	_result = "boss_next"
+	CrispSfx.play("confirm")
+	_spawn_fx(FX_CONFETTI, _overlay_center(), 1.2)
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
 	btn_discard.disabled = true
@@ -578,6 +595,8 @@ func _show_overlay_boss_next():
 
 func _show_overlay_boss_defeated():
 	_result = "boss_defeated"
+	CrispSfx.play("level_up")
+	_spawn_fx(FX_CONFETTI, _overlay_center(), 2.0)
 	GameManager.boss_defeated = true
 	GameManager.save_progress()
 	_set_combat_ui_visible(false)

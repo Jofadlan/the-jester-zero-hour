@@ -50,23 +50,19 @@ layout_mode = 2
 [node name="BtnStory" type="Button" parent="UI/VBox" unique_id=210065416]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.788, 0.573, 0.165, 1)
 text = "Mainkan Story"
 
 [node name="BtnContinue" type="Button" parent="UI/VBox" unique_id=210065419]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.788, 0.573, 0.165, 1)
 text = "Lanjutkan Story"
 
 [node name="BtnEndless" type="Button" parent="UI/VBox" unique_id=210065417]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.788, 0.573, 0.165, 1)
 text = "Mainkan Combat (Endless)"
 
 [node name="BtnQuit" type="Button" parent="UI/VBox" unique_id=210065418]
 custom_minimum_size = Vector2(300, 40)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.478, 0.431, 0.369, 1)
 text = "Keluar"

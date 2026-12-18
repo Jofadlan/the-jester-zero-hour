@@ -457,12 +457,14 @@ func _store_pending_joker() -> void:
 	var joker = GameManager.store_pending_joker()
 	if joker == null:
 		return
+	CrispSfx.play("pop_up")
 	_refresh_npc_states()
 	_refresh_task_tracker()
 	_show_popup("*" + joker.display_name + "* disimpan di inventori.\n\n" + joker.description)
 
 func _decline_pending_joker() -> void:
 	GameManager.decline_pending_joker()
+	CrispSfx.play("cancel")
 	_refresh_npc_states()
 	_refresh_task_tracker()
 	_show_popup("*Kartu itu memudar dari tanganmu...*\n\nKau memilih untuk menolaknya.")
@@ -471,6 +473,7 @@ func _equip_pending_joker(slot_index: int) -> void:
 	var joker = GameManager.take_pending_joker(slot_index)
 	if joker == null:
 		return
+	CrispSfx.play("gem")
 	_refresh_npc_states()
 	_refresh_task_tracker()
 	_show_popup("*" + joker.display_name + "* terpasang di Slot " + str(slot_index + 1) + ".\n\n" + joker.description)

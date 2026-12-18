@@ -23,7 +23,12 @@ buses/default_bus_layout=""
 
 GameManager="*uid://b0gjeggcpnxbu"
 UICorruptionTint="*uid://drdinst07rbb6"
+CrispSfx="*res://addons/crisp_ui_sounds_free/crisp_sfx.gd"
 PauseMenu="*res://scripts/autoload/PauseMenu.gd"
+
+[gui]
+
+theme/custom="res://addons/crisp_quest_free/crisp_quest_free.tres"
 
 [input]
 

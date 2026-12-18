@@ -20,6 +20,8 @@ func _run() -> void:
 		print("FAIL: autoload GameManager/PauseMenu tidak tersedia")
 		quit(1)
 		return
+	_check(root.get_node_or_null("CrispSfx") != null, "Autoload CrispSfx harus tersedia")
+	_check(pause._btn_resume.has_meta(&"crisp_sfx_connected"), "Tombol pause harus terhubung SFX")
 
 	# --- Pause menu buka/tutup ---
 	pause._open_pause()

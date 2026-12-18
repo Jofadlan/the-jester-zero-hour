@@ -56,7 +56,7 @@ scripts/
 tests/          cek logika tanpa framework
 ```
 
-Autoload: `GameManager` (state run + profile koleksi Joker), `UICorruptionTint` (warna UI ikut corruption), dan `PauseMenu` (menu jeda + inventory).
+Autoload: `GameManager` (state run + profile koleksi Joker), `UICorruptionTint` (warna UI ikut corruption), `CrispSfx` (SFX UI dari Crisp UI Sounds Free), dan `PauseMenu` (menu jeda + inventory).
 
 Test evaluator kartu:
 
@@ -81,8 +81,20 @@ godot --headless --path . --script res://tests/test_ui.gd
 - **Koleksi Joker**: Joker yang pernah didapat di Story tersimpan permanen di `user://profile.cfg` dan bisa dipilih untuk Endless Mode.
 - **Save**: otomatis ke `user://savegame.cfg` selama story mode; dihapus saat memulai Story baru atau setelah CreditScene selesai.
 
+## Aset Godot AssetLib
+
+Tema UI, SFX, dan VFX memakai paket gratis dari Anipixels (CC BY 4.0):
+
+| Asset | ID | Lokasi | Fungsi |
+| --- | --- | --- | --- |
+| Crisp Quest Free - Fantasy RPG UI Theme | 5551 | `addons/crisp_quest_free/` | Theme kayu ukir + aksen kuningan untuk semua Button, Panel, Label, dialog, dan slot. Aktif sebagai `gui/theme/custom` di `project.godot`. |
+| Crisp UI Sounds Free - 20 UI Sounds + CrispSfx | 5549 | `addons/crisp_ui_sounds_free/` | 20 SFX OGG + autoload `CrispSfx`. Klik/hover semua tombol dipasang otomatis lewat `PauseMenu._connect_button_sfx()`; suara khusus dipanggil dengan `CrispSfx.play("confirm")` dll. |
+| Crisp Juice Free - 8 Casual Game VFX | 5550 | `addons/crisp_juice_free/` | Sprite-sheet VFX siap pakai. `CombatScene.gd` memakai `star_burst_gold` saat main hand, `confetti_burst_01` saat menang/boss, dan `ring_shockwave_white` saat kalah lewat `CrispVfx.spawn()`. |
+
+Kredit wajib (CC BY 4.0): Crisp Quest Free Theme by Anipixels, Crisp UI Sounds Free by Anipixels, Crisp Juice Free by Anipixels. Kredit juga ditampilkan di slide terakhir `CreditScene`.
+
 ## Belum dikerjakan
 
-- Audio (musik/SFX) belum ada.
+- Musik dan SFX gameplay (di luar SFX UI) belum ada.
 - Endless belum punya batas/leaderboard.
 - Corruption belum punya konsekuensi besar di luar dialog/warna UI/pilihan naratif boss.

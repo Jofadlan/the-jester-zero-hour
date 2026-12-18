@@ -21,7 +21,14 @@ const COLOR_MUTED := Color(0.6, 0.55, 0.48, 1.0)
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Pasang SFX klik/hover ke semua tombol, termasuk yang dibuat dinamis.
+	get_tree().node_added.connect(_connect_button_sfx)
+	_connect_button_sfx(get_tree().root)
 	_build_ui()
+
+func _connect_button_sfx(node: Node) -> void:
+	if node is BaseButton and not node.has_meta(&"crisp_sfx_connected"):
+		CrispSfx.connect_buttons(node)
 
 func _process(_delta: float) -> void:
 	if _root.visible and get_tree().current_scene != _paused_scene:
