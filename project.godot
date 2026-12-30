@@ -25,6 +25,8 @@ GameManager="*uid://b0gjeggcpnxbu"
 UICorruptionTint="*uid://drdinst07rbb6"
 CrispSfx="*res://addons/crisp_ui_sounds_free/crisp_sfx.gd"
 PauseMenu="*res://scripts/autoload/PauseMenu.gd"
+MusicManager="*res://scripts/autoload/MusicManager.gd"
+GameplaySfx="*res://scripts/autoload/GameplaySfx.gd"
 
 [gui]
 

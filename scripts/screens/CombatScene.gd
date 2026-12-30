@@ -32,10 +32,12 @@ extends Node2D
 @onready var joker_panel = $UI/JokerPanel
 @export var card_sheet: Texture2D
 @onready var btn_tutorial_skip: Button = $UI/TutorialPanel/VBoxContainer/BtnSkip
+@onready var btn_potion: Button = $UI/BtnPotion
 
 const FX_STAR := preload("res://addons/crisp_juice_free/scenes/star_burst_gold.tscn")
 const FX_CONFETTI := preload("res://addons/crisp_juice_free/scenes/confetti_burst_01.tscn")
 const FX_SHOCKWAVE := preload("res://addons/crisp_juice_free/scenes/ring_shockwave_white.tscn")
+const POTION_JP_RESTORE := 5
 
 var evaluator: HandEvaluator
 var selected_cards: Array[Card] = []
@@ -62,17 +64,28 @@ var current_stage_effect: String = ""
 var narrative_phases: Array = []
 var current_narrative: NarrativePhase = null
 
+# Mode & meta
+var _combat_mode: String = "normal"
+var _is_arcana: bool = false
+var _arcana_id: String = ""
+var _endless_score_total: int = 0
+var _potion_used_this_fight: bool = false
+var _gold_awarded: bool = false
+var _bgm_track: String = "combat"
+
 # Hasil akhir combat: "", "win", "lose", "boss_defeated".
 var _result: String = ""
 
 var _tutorial_slides: Array[String] = [
 	"*Suara muncul dari antah berantah, seperti bisikan yang tidak berasal dari mana-mana*\n\n\"Kau punya 7 kartu. Pilih hingga 5 kartu, lalu mainkan kombinasi terbaikmu. Skor akan terakumulasi hingga mencapai target.\n\nJika kartu tidak berguna — buang. Tapi ingat, membuang kartu menghabiskan JP.\"",
-	
+
 	"*Suara itu kembali, lebih pelan*\n\n\"Kombinasi yang bisa kau mainkan:\n\nHigh Card → Pair → Two Pair\nThree of a Kind → Straight → Flush\nFull House → Four of a Kind\nStraight Flush → Royal Flush\n\nSemakin tinggi kombinasi, semakin besar skormu.\"",
-	
+
 	"*Seperti seseorang yang sudah melihat ini ribuan kali*\n\n\"Jester Points — JP — adalah sumber dayamu. Digunakan untuk membuang kartu dan mengaktifkan Joker.\n\nJoker adalah kekuatan langka. Aktifkan dengan bijak — efeknya hanya berlaku satu hand.\"",
-	
-    "*Terakhir*\n\n\"Target skor ada di layar. Capai sebelum hands habis.\n\nJika gagal... corruption menunggu.\n\nSelamat bermain, Jester. Atau apapun yang kau putuskan untuk menjadi.\""
+
+	"*Kau punya 2 slot Joker di kanan atas.*\n\n\"Joker yang kau dapat dari NPC atau hadiah kemenangan bisa dipasang di slot, disimpan di inventori, atau ditolak — dan yang ditolak hilang selamanya.\"\n\n\"Daftar lengkap semua Joker dan efeknya bisa kau baca kapan saja di menu jeda → Inventory → Glosarium Joker.\"",
+
+	"*Terakhir*\n\n\"Target skor ada di layar. Capai sebelum hands habis.\n\nJika gagal... corruption menunggu.\n\nSelamat bermain, Jester. Atau apapun yang kau putuskan untuk menjadi.\""
 ]
 
 var _tutorial_index: int = 0
@@ -105,21 +118,37 @@ func _ready():
 	btn_choice2.pressed.connect(_on_choice_pressed.bind(1))
 	btn_tutorial_next.pressed.connect(_on_tutorial_next)
 	btn_tutorial_skip.pressed.connect(_on_tutorial_skip)
+	if btn_potion != null:
+		btn_potion.pressed.connect(_on_potion_pressed)
 
 	overlay.visible = false
 	narrative_panel.visible = false
 	_set_combat_ui_visible(false)
 
 	# Setup combat berdasarkan mode
-	if GameManager.combat_mode == "boss":
-		setup_boss_combat(BossLovers.create())
+	_combat_mode = GameManager.combat_mode
+	_is_arcana = BossData.is_arcana_mode(_combat_mode)
+	_arcana_id = BossData.get_arcana_id_for_mode(_combat_mode)
+	if GameManager.combat_mode.begins_with("boss"):
+		is_boss_fight = true
+		setup_boss_combat(BossData.get_boss_for_mode(_combat_mode))
 	else:
+		is_boss_fight = false
 		setup_normal_combat()
 		jp_manager.reset_for_duel(GameManager.get_joker_count())
+
+	if MusicManager != null:
+		_bgm_track = "combat"
+		if is_boss_fight:
+			_bgm_track = "boss"
+		elif GameManager.death_marked:
+			_bgm_track = "act3"
+		MusicManager.play_track(_bgm_track)
 
 	_register_corruption_tint()
 	_update_ui()
 	_update_joker_display()
+	_update_potion_button()
 
 	if GameManager.combat_tutorial_done:
 		tutorial_panel.visible = false
@@ -202,6 +231,8 @@ func _on_card_pressed(card: Card, btn: Button):
 		if selected_cards.size() < 5:
 			selected_cards.append(card)
 			btn.modulate = Color(1.5, 1.2, 0.3)
+	if GameplaySfx != null:
+		GameplaySfx.play("card_select", 0.05)
 	_update_buttons()
 	if selected_cards.size() > 0:
 		var result = evaluator.evaluate(selected_cards)
@@ -269,6 +300,8 @@ func _on_play_pressed():
 	# The Invisible Semut menahan efek ini untuk satu hand.
 	if current_stage_effect == "discard_random_2" and not invisible_semut_active:
 		_apply_discard_random(2)
+	elif current_stage_effect == "discard_random_3" and not invisible_semut_active:
+		_apply_discard_random(3)
 	invisible_semut_active = false
 
 	selected_cards.clear()
@@ -280,6 +313,8 @@ func _on_play_pressed():
 	_render_hand()
 	_update_buttons()
 	_update_joker_display()
+	if GameplaySfx != null:
+		GameplaySfx.play("card_play", 0.06)
 	_spawn_fx(FX_STAR, score_label.global_position + Vector2(60, 18), 0.55)
 	
 	# Cek apakah ada narrative phase yang harus ditrigger
@@ -318,6 +353,8 @@ func _on_discard_pressed():
 	deck_manager.discard_cards(selected_cards)
 	selected_cards.clear()
 	deck_manager.refill_hand()
+	if GameplaySfx != null:
+		GameplaySfx.play("card_discard", 0.06)
 	_render_hand()
 	_update_buttons()
 
@@ -338,6 +375,8 @@ func _update_buttons():
 func _show_overlay_win():
 	_result = "win"
 	CrispSfx.play("confirm")
+	if GameplaySfx != null:
+		GameplaySfx.play("victory_sting")
 	_spawn_fx(FX_CONFETTI, _overlay_center(), 1.4)
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
@@ -354,17 +393,27 @@ func _show_overlay_win():
 	btn_continue.text = "Lanjutkan"
 	btn_stop.visible = true
 	btn_stop.text = "Selesai" if GameManager.story_mode else "Kembali"
+	if GameManager.story_mode:
+		if not is_boss_fight and not _gold_awarded:
+			_gold_awarded = true
+			GameManager.add_gold(GameManager.GOLD_REWARD_NORMAL)
+			overlay_sub.text += "\n+" + str(GameManager.GOLD_REWARD_NORMAL) + " Gold"
+	else:
+		_endless_score_total += current_score
+	overlay.visible = true
+	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
+	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
 	if not is_boss_fight and GameManager.story_mode:
 		GameManager.normal_combat_cleared = true
 		GameManager.queue_joker_reward()
 		overlay_sub.text += "\nJoker hadiah tersedia di RoyalHall."
 	overlay.visible = true
-	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
-	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
  
 func _show_overlay_lose():
 	_result = "lose"
 	CrispSfx.play("error")
+	if GameplaySfx != null:
+		GameplaySfx.play("defeat_sting")
 	_spawn_fx(FX_SHOCKWAVE, _overlay_center(), 1.6)
 	_set_combat_ui_visible(false)
 	btn_play.disabled = true
@@ -428,12 +477,19 @@ func _on_continue_pressed():
 
 func _on_stop_pressed():
 	if _result == "boss_defeated":
-		get_tree().change_scene_to_file("res://scenes/screens/CreditScene.tscn")
+		if _is_arcana:
+			GameManager.combat_mode = "normal"
+			GameManager.current_area = "kuil"
+			get_tree().change_scene_to_file("res://scenes/world/ExploreArea.tscn")
+			return
+		get_tree().change_scene_to_file("res://scenes/screens/Act0Ending.tscn")
 		return
 	if is_boss_fight and _result == "lose":
 		# Retry boss. Corruption dari kekalahan sebelumnya tetap tersimpan.
 		get_tree().reload_current_scene()
 		return
+	if not GameManager.story_mode:
+		GameManager.record_endless_result(stage, _endless_score_total)
 	GameManager.combat_mode = "normal"
 	if GameManager.story_mode:
 		get_tree().change_scene_to_file("res://scenes/world/RoyalHall.tscn")
@@ -540,14 +596,14 @@ func setup_boss_combat(boss: BossData):
 	boss_data = boss
 	current_boss_stage = 0
 	_apply_boss_stage(0)
-	narrative_phases = BossLovers.create_narrative_phases()
+	narrative_phases = BossData.get_narrative_phases_for_mode(_combat_mode)
 
 func _apply_boss_stage(stage_index: int):
 	@warning_ignore("shadowed_variable")
 	var stage = boss_data.stages[stage_index]
 	target_score = stage.target_score
 	current_stage_effect = stage.effect
-	max_hands = 4
+	max_hands = 3 if current_stage_effect == "hands_3" else 4
 	current_score = 0
 	hands_played = 0
 	jp_manager.reset_for_duel(GameManager.get_joker_count())
@@ -559,6 +615,10 @@ func _apply_boss_stage(stage_index: int):
 	
 	if current_stage_effect == "discard_random_2":
 		hand_type_label.text += "\n⚠ Efek: 2 kartu random dibuang tiap play hand"
+	elif current_stage_effect == "discard_random_3":
+		hand_type_label.text += "\n⚠ Efek: 3 kartu random dibuang tiap play hand"
+	elif current_stage_effect == "hands_3":
+		hand_type_label.text += "\n⚠ Efek: hanya 3 hands untuk stage ini"
 
 func _check_win():
 	if is_boss_fight:
@@ -612,6 +672,20 @@ func _show_overlay_boss_defeated():
 	btn_continue.visible = false
 	btn_stop.visible = true
 	btn_stop.text = "Selesai"
+	if _is_arcana:
+		GameManager.mark_arcana_defeated(_arcana_id)
+		if _arcana_id == "death":
+			GameManager.death_marked = true
+			overlay_sub.text += "\n\n*Sesuatu dalam dirimu berubah — selamanya.*"
+		GameManager.add_gold(GameManager.GOLD_REWARD_BOSS)
+		overlay_sub.text += "\n+" + str(GameManager.GOLD_REWARD_BOSS) + " Gold"
+	elif not _gold_awarded:
+		_gold_awarded = true
+		GameManager.add_gold(GameManager.GOLD_REWARD_BOSS)
+		overlay_sub.text += "\n+" + str(GameManager.GOLD_REWARD_BOSS) + " Gold"
+	if GameplaySfx != null:
+		GameplaySfx.play("boss_hit")
+	GameManager.save_progress()
 	overlay.visible = true
 	UICorruptionTint.register(overlay_title, "theme_override_colors/font_color")
 	UICorruptionTint.register(overlay_sub,   "theme_override_colors/font_color", true)
@@ -627,6 +701,8 @@ func _check_narrative_trigger():
 			return
 
 func _trigger_narrative(phase: NarrativePhase):
+	if GameplaySfx != null:
+		GameplaySfx.play("narrative_open")
 	btn_tutorial_next.grab_focus()
 	btn_choice1.grab_focus()
 	btn_choice2.grab_focus()
@@ -739,3 +815,22 @@ func _set_combat_ui_visible(visible: bool) -> void:
 	btn_discard.visible = visible
 	btn_sort_rank.visible = visible
 	btn_sort_suit.visible = visible
+	if btn_potion != null:
+		btn_potion.visible = visible
+
+func _update_potion_button() -> void:
+	if btn_potion == null:
+		return
+	btn_potion.text = "Potion JP (" + str(GameManager.potion_jp) + ")"
+	btn_potion.disabled = GameManager.potion_jp <= 0
+
+func _on_potion_pressed() -> void:
+	if not GameManager.consume_potion_jp():
+		return
+	jp_manager.jp_current = min(jp_manager.jp_max, jp_manager.jp_current + POTION_JP_RESTORE)
+	jp_manager.emit_signal("jp_changed", jp_manager.jp_current, jp_manager.jp_max)
+	if GameplaySfx != null:
+		GameplaySfx.play("potion")
+	_update_potion_button()
+	_update_buttons()
+	hand_type_label.text = "✦ Potion JP — +" + str(POTION_JP_RESTORE) + " JP"

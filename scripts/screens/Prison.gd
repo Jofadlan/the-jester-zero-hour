@@ -11,6 +11,8 @@ extends Node2D
 var _player: Node = null
 
 func _ready():
+	if MusicManager != null:
+		MusicManager.play_track("act3")
 	$StairExit.body_entered.connect(_on_stair_exit_body_entered)
 	if GameManager.target_spawn_node != "":
 		var players = get_tree().get_nodes_in_group("player")
@@ -51,13 +53,16 @@ func _on_boss_zone_entered(body: Node) -> void:
 	_show_boss_dialogue()
 
 func _show_boss_dialogue() -> void:
+	var extra := ""
+	if GameManager.death_marked:
+		extra = "\n\n*Sejak pertemuanmu dengan Death, bayanganmu terasa lebih berat.*"
 	boss_dialogue_text.text = (
 		"*Suara itu terdengar lebih berat dari sebelumnya...*\n\n" +
 		"\"Kau sudah sampai di sini.\n\n" +
 		"Yang ada di balik pintu itu bukan musuh biasa. " +
 		"Ia adalah cerminan dari pilihan yang belum pernah kau buat — " +
 		"dan semua yang ingin kau hindari dari dirimu sendiri.\n\n" +
-		"Apakah kau siap menghadapinya?\""
+		"Apakah kau siap menghadapinya?\"" + extra
 	)
 	boss_dialogue_panel.show()
 	_set_player_locked(true)
@@ -66,5 +71,8 @@ func _show_boss_dialogue() -> void:
 func _on_boss_confirm() -> void:
 	_set_player_locked(false)
 	boss_dialogue_panel.hide()
+	if not GameManager.act3_done:
+		get_tree().change_scene_to_file("res://scenes/screens/Act3Nadir.tscn")
+		return
 	GameManager.combat_mode = "boss"
 	get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")

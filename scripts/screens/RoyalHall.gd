@@ -20,11 +20,16 @@ var _player          : Node   = null
 var _pending_choices : Array  = []
 var _after_popup_close: Callable = Callable()
 var _choice_buttons : Array[Button] = []
+var _gold_label : Label
+var _btn_explore : Button
 
 func _ready():
+	if MusicManager != null:
+		MusicManager.play_track("hub")
 	$UI.visible = true
 	dialogue_box.hide()
 	popup_panel.hide()
+	_build_hub_widgets()
 	btn_close.grab_focus()
 	btn_next.pressed.connect(_advance_dialogue)
 	btn_close.pressed.connect(_close_dialogue)
@@ -49,6 +54,30 @@ func _ready():
 			_after_popup_close = _offer_pending_joker_reward
 	elif offer_pending:
 		call_deferred("_offer_pending_joker_reward")
+
+func _build_hub_widgets() -> void:
+	_gold_label = Label.new()
+	_gold_label.position = Vector2(940, 18)
+	_gold_label.size = Vector2(190, 24)
+	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_gold_label.add_theme_font_size_override("font_size", 16)
+	_gold_label.add_theme_color_override("font_color", Color(0.788, 0.573, 0.165, 1.0))
+	_gold_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_gold_label.add_theme_constant_override("shadow_offset_x", 2)
+	_gold_label.add_theme_constant_override("shadow_offset_y", 2)
+	_gold_label.text = "Gold: " + str(GameManager.gold) + "   Potion JP: " + str(GameManager.potion_jp)
+	$UI.add_child(_gold_label)
+	_btn_explore = Button.new()
+	_btn_explore.text = "Jelajahi Istana & Kota"
+	_btn_explore.position = Vector2(884, 46)
+	_btn_explore.custom_minimum_size = Vector2(246, 34)
+	_btn_explore.pressed.connect(_on_explore_pressed)
+	$UI.add_child(_btn_explore)
+
+func _on_explore_pressed() -> void:
+	if dialogue_box.visible or popup_panel.visible or GameManager.pending_joker_reward >= 0:
+		return
+	get_tree().change_scene_to_file("res://scenes/screens/ExploreMenu.tscn")
 
 func _get_player() -> Node:
 	if _player != null and is_instance_valid(_player):
@@ -378,6 +407,7 @@ func _refresh_task_tracker() -> void:
 		_add_task(lines, "???", false, false)
 	else:
 		_add_task(lines, "Kalahkan The Lovers (di Penjara)", GameManager.boss_defeated, not GameManager.boss_defeated)
+	_add_task(lines, "Jelajahi Istana & Kota", false, GameManager.talked_to_magician and not GameManager.boss_defeated)
 	
 	task_label.text = "\n".join(lines)
 

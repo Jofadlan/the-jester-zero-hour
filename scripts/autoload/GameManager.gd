@@ -37,6 +37,30 @@ var target_spawn_node: String = ""
 var combat_wins: int = 0
 var pending_joker_reward: int = -1
 
+# ── Ekonomi & item ────────────────────────────────
+var gold: int = 0
+var potion_jp: int = 0
+
+# ── Progres naratif (Act 1 prolog / Act 3 / ending) ──
+var act1_done: bool = false
+var act3_done: bool = false
+var ending_seen: String = ""          # "" | "jester" | "joker"
+var death_marked: bool = false        # The Death (XIII): perubahan visual permanen
+var arcana_defeated: Array[String] = []
+var discovered_areas: Array[String] = []  # area yang Joker-nya sudah diambil/dilepas di run ini
+var wheel_spins_left: int = 3         # Wheel of Fortune (X) maks 3x per run
+var devil_step: int = 0               # The Devil's Bargain (XV) — tangga 0..7
+var devil_done: bool = false
+var current_area: String = "royalhall"
+
+# ── Profil persisten (lintas save/run) ────────────
+var endings_unlocked: Array[String] = []
+var endless_leaderboard: Array = []   # [{ "stage": int, "score": int }]
+
+const GOLD_REWARD_NORMAL := 15
+const GOLD_REWARD_BOSS := 40
+const ENDLESS_LEADERBOARD_MAX := 5
+
 const STORY_JOKER_REWARDS := [
 	JokerData.JokerType.THE_INVISIBLE_SEMUT,
 	JokerData.JokerType.HIDDEN_SINEW,
@@ -174,6 +198,18 @@ func reset_progress() -> void:
 	target_spawn_node = ""
 	combat_wins = 0
 	pending_joker_reward = -1
+	gold = 0
+	potion_jp = 0
+	act1_done = false
+	act3_done = false
+	ending_seen = ""
+	death_marked = false
+	arcana_defeated = []
+	discovered_areas = []
+	wheel_spins_left = 3
+	devil_step = 0
+	devil_done = false
+	current_area = "royalhall"
 	UICorruptionTint.force_sync()
 
 func has_save() -> bool:
@@ -185,6 +221,8 @@ func clear_save() -> void:
 
 func load_profile() -> void:
 	unlocked_jokers.clear()
+	endings_unlocked.clear()
+	endless_leaderboard.clear()
 	var cfg := ConfigFile.new()
 	if cfg.load(profile_path) != OK:
 		return
@@ -194,10 +232,26 @@ func load_profile() -> void:
 			var joker_type := int(value)
 			if joker_type >= 0 and not unlocked_jokers.has(joker_type):
 				unlocked_jokers.append(joker_type)
+	var stored_endings = cfg.get_value("profile", "endings_unlocked", [])
+	if stored_endings is Array:
+		for e in stored_endings:
+			var ending_id := str(e)
+			if ending_id != "" and not endings_unlocked.has(ending_id):
+				endings_unlocked.append(ending_id)
+	var stored_lb = cfg.get_value("profile", "endless_leaderboard", [])
+	if stored_lb is Array:
+		for entry in stored_lb:
+			if entry is Dictionary and entry.has("stage") and entry.has("score"):
+				endless_leaderboard.append({
+					"stage": int(entry["stage"]),
+					"score": int(entry["score"]),
+				})
 
 func save_profile() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("collection", "unlocked_jokers", unlocked_jokers)
+	cfg.set_value("profile", "endings_unlocked", endings_unlocked)
+	cfg.set_value("profile", "endless_leaderboard", endless_leaderboard)
 	cfg.save(profile_path)
 
 func unlock_joker(joker_type: int) -> void:
@@ -212,6 +266,8 @@ func get_unlocked_joker_types() -> Array[int]:
 
 func clear_profile() -> void:
 	unlocked_jokers.clear()
+	endings_unlocked.clear()
+	endless_leaderboard.clear()
 	if FileAccess.file_exists(profile_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
 
@@ -230,6 +286,18 @@ func save_progress() -> void:
 	cfg.set_value("progress", "combat_tutorial_done", combat_tutorial_done)
 	cfg.set_value("progress", "combat_wins", combat_wins)
 	cfg.set_value("progress", "pending_joker_reward", pending_joker_reward)
+	cfg.set_value("progress", "gold", gold)
+	cfg.set_value("progress", "potion_jp", potion_jp)
+	cfg.set_value("progress", "act1_done", act1_done)
+	cfg.set_value("progress", "act3_done", act3_done)
+	cfg.set_value("progress", "ending_seen", ending_seen)
+	cfg.set_value("progress", "death_marked", death_marked)
+	cfg.set_value("progress", "arcana_defeated", arcana_defeated.duplicate())
+	cfg.set_value("progress", "discovered_areas", discovered_areas.duplicate())
+	cfg.set_value("progress", "wheel_spins_left", wheel_spins_left)
+	cfg.set_value("progress", "devil_step", devil_step)
+	cfg.set_value("progress", "devil_done", devil_done)
+	cfg.set_value("progress", "current_area", current_area)
 	for i in 2:
 		var joker = joker_slots[i]
 		var joker_type := int(joker.joker_type) if joker != null else -1
@@ -254,6 +322,28 @@ func load_progress() -> bool:
 	combat_tutorial_done = bool(cfg.get_value("progress", "combat_tutorial_done", false))
 	combat_wins = int(cfg.get_value("progress", "combat_wins", 0))
 	pending_joker_reward = int(cfg.get_value("progress", "pending_joker_reward", -1))
+	gold = int(cfg.get_value("progress", "gold", 0))
+	potion_jp = int(cfg.get_value("progress", "potion_jp", 0))
+	act1_done = bool(cfg.get_value("progress", "act1_done", false))
+	act3_done = bool(cfg.get_value("progress", "act3_done", false))
+	ending_seen = str(cfg.get_value("progress", "ending_seen", ""))
+	death_marked = bool(cfg.get_value("progress", "death_marked", false))
+	var stored_arcana = cfg.get_value("progress", "arcana_defeated", [])
+	if stored_arcana is Array:
+		for a in stored_arcana:
+			var arcana_id := str(a)
+			if arcana_id != "" and not arcana_defeated.has(arcana_id):
+				arcana_defeated.append(arcana_id)
+	var stored_areas = cfg.get_value("progress", "discovered_areas", [])
+	if stored_areas is Array:
+		for a in stored_areas:
+			var area_id := str(a)
+			if area_id != "" and not discovered_areas.has(area_id):
+				discovered_areas.append(area_id)
+	wheel_spins_left = clamp(int(cfg.get_value("progress", "wheel_spins_left", 3)), 0, 3)
+	devil_step = clamp(int(cfg.get_value("progress", "devil_step", 0)), 0, 7)
+	devil_done = bool(cfg.get_value("progress", "devil_done", false))
+	current_area = str(cfg.get_value("progress", "current_area", "royalhall"))
 	for i in 2:
 		var joker_type := int(cfg.get_value("jokers", "slot%d" % i, -1))
 		if joker_type >= 0:
@@ -273,3 +363,106 @@ func load_progress() -> bool:
 	target_spawn_node = ""
 	UICorruptionTint.force_sync()
 	return true
+
+# ── Ekonomi ───────────────────────────────────────
+
+func add_gold(amount: int) -> void:
+	if amount == 0:
+		return
+	gold = max(0, gold + amount)
+	save_progress()
+
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or gold < amount:
+		return false
+	gold -= amount
+	save_progress()
+	return true
+
+func add_potion_jp(count: int = 1) -> void:
+	potion_jp = max(0, potion_jp + count)
+	save_progress()
+
+func consume_potion_jp() -> bool:
+	if potion_jp <= 0:
+		return false
+	potion_jp -= 1
+	save_progress()
+	return true
+
+# ── Joker discovery per area (permanen per run) ──
+
+func is_area_discovered(area_id: String) -> bool:
+	return discovered_areas.has(area_id)
+
+func mark_area_discovered(area_id: String) -> void:
+	if area_id == "" or discovered_areas.has(area_id):
+		return
+	discovered_areas.append(area_id)
+	save_progress()
+
+## Ambil Joker temuan area (dipasang ke slot kosong / inventori). Mengembalikan JokerData atau null.
+func take_area_joker(area_id: String, joker_type: int) -> JokerData:
+	if discovered_areas.has(area_id):
+		return null
+	var joker := JokerFactory.create_by_type(joker_type)
+	if joker == null:
+		return null
+	joker.reveal()
+	discovered_areas.append(area_id)
+	unlock_joker(joker_type)
+	if joker_slots[0] == null:
+		joker_slots[0] = joker
+	elif joker_slots[1] == null:
+		joker_slots[1] = joker
+	elif joker_inventory == null:
+		joker_inventory = joker
+	else:
+		joker_inventory = joker  # gantikan inventori lama
+	save_progress()
+	return joker
+
+## Biarkan Joker area menghilang permanen untuk run ini.
+func leave_area_joker(area_id: String) -> void:
+	if area_id == "" or discovered_areas.has(area_id):
+		return
+	discovered_areas.append(area_id)
+	save_progress()
+
+# ── Arcana ────────────────────────────────────────
+
+func mark_arcana_defeated(arcana_id: String) -> void:
+	if arcana_id == "" or arcana_defeated.has(arcana_id):
+		return
+	arcana_defeated.append(arcana_id)
+	save_progress()
+
+func is_arcana_defeated(arcana_id: String) -> bool:
+	return arcana_defeated.has(arcana_id)
+
+# ── Ending ────────────────────────────────────────
+
+func unlock_ending(ending_id: String) -> void:
+	ending_seen = ending_id
+	if ending_id != "" and not endings_unlocked.has(ending_id):
+		endings_unlocked.append(ending_id)
+		save_profile()
+	save_progress()
+
+# ── Endless leaderboard (profil persisten) ────────
+
+func record_endless_result(stage_num: int, score: int) -> void:
+	endless_leaderboard.append({"stage": int(stage_num), "score": int(score)})
+	endless_leaderboard.sort_custom(func(a, b):
+		if int(a["stage"]) != int(b["stage"]):
+			return int(a["stage"]) > int(b["stage"])
+		return int(a["score"]) > int(b["score"])
+	)
+	while endless_leaderboard.size() > ENDLESS_LEADERBOARD_MAX:
+		endless_leaderboard.pop_back()
+	save_profile()
+
+func get_endless_best() -> Dictionary:
+	if endless_leaderboard.is_empty():
+		return {}
+	return endless_leaderboard[0]

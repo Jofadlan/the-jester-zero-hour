@@ -16,7 +16,15 @@ func _ready():
 		s.player = self
 
 	add_to_group("player")
+	_apply_death_mark()
 	change_state("idle")
+
+func _apply_death_mark() -> void:
+	# The Death (XIII): setelah dikalahkan, visual Jester berubah permanen — lebih murung.
+	if GameManager.death_marked:
+		modulate = Color(0.68, 0.68, 0.80, 1.0)
+		if has_node("AnimatedSprite2D"):
+			$AnimatedSprite2D.self_modulate = Color(0.78, 0.80, 0.90, 1.0)
 
 func set_movement_locked(locked: bool) -> void:
 	movement_locked = locked

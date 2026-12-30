@@ -16,6 +16,8 @@ const SLIDES: Array[String] = [
 ]
 
 func _ready() -> void:
+	if MusicManager != null:
+		MusicManager.play_track("infinity")
 	btn_next.pressed.connect(_on_next)
 	text_label.text = SLIDES[0]
 	btn_next.text = "Lanjut ▶"

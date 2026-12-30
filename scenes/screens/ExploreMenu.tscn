@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://exploremenu0001"]
+
+[ext_resource type="Script" path="res://scripts/screens/ExploreMenu.gd" id="1_menu"]
+
+[node name="ExploreMenu" type="Node2D"]
+script = ExtResource("1_menu")

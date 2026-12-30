@@ -8,6 +8,7 @@ var _menu_center: CenterContainer
 var _inv_center: CenterContainer
 var _btn_resume: Button
 var _btn_inventory: Button
+var _btn_world_map: Button
 var _btn_main_menu: Button
 var _btn_quit: Button
 var _btn_inv_back: Button
@@ -53,9 +54,16 @@ func _can_pause() -> bool:
 	if scene == null:
 		return false
 	var path := scene.scene_file_path
-	return path != "res://scenes/screens/MainMenu.tscn" \
-		and path != "res://scenes/screens/CreditScene.tscn" \
-		and path != "res://scenes/screens/EndlessSetup.tscn"
+	var blocked := [
+		"res://scenes/screens/MainMenu.tscn",
+		"res://scenes/screens/CreditScene.tscn",
+		"res://scenes/screens/EndlessSetup.tscn",
+		"res://scenes/screens/Act1Prologue.tscn",
+		"res://scenes/screens/Act3Nadir.tscn",
+		"res://scenes/screens/Act0Ending.tscn",
+		"res://scenes/screens/ExploreMenu.tscn",
+	]
+	return not blocked.has(path)
 
 func _build_ui() -> void:
 	_root = Control.new()
@@ -87,10 +95,12 @@ func _build_ui() -> void:
 	vbox.add_child(title)
 	_btn_resume = _make_button("Lanjutkan", vbox)
 	_btn_inventory = _make_button("Inventory", vbox)
+	_btn_world_map = _make_button("Peta Wilayah", vbox)
 	_btn_main_menu = _make_button("Kembali ke Menu Utama", vbox)
 	_btn_quit = _make_button("Keluar", vbox)
 	_btn_resume.pressed.connect(_resume)
 	_btn_inventory.pressed.connect(_open_inventory)
+	_btn_world_map.pressed.connect(_on_world_map)
 	_btn_main_menu.pressed.connect(_on_main_menu)
 	_btn_quit.pressed.connect(_on_quit)
 
@@ -179,6 +189,7 @@ func _add_joker_entry(header: String, joker: JokerData, action_text: String = ""
 
 func _render_inventory() -> void:
 	_clear_inventory_content()
+	_add_inventory_label("Gold: " + str(GameManager.gold) + "   ·   Potion JP: " + str(GameManager.potion_jp), COLOR_TEXT, 14)
 
 	_add_inventory_label("JOKER TERPASANG", COLOR_GOLD, 17)
 	for i in 2:
@@ -212,7 +223,17 @@ func _render_inventory() -> void:
 				row.add_child(btn)
 
 	_add_inventory_label("ITEM", COLOR_GOLD, 17)
-	_add_inventory_label("Belum ada item.", COLOR_MUTED)
+	if GameManager.potion_jp > 0:
+		_add_inventory_label("Potion JP x" + str(GameManager.potion_jp) + " — memulihkan 5 JP saat dipakai di pertarungan.", COLOR_TEXT, 14)
+	else:
+		_add_inventory_label("Belum ada item.", COLOR_MUTED)
+
+	_add_inventory_label("GLOSARIUM JOKER", COLOR_GOLD, 17)
+	for joker_type in JokerData.JokerType.values():
+		var joker := JokerFactory.create_by_type(joker_type)
+		if joker == null:
+			continue
+		_add_inventory_label("• " + joker.display_name + " (" + str(joker.jp_cost) + " JP) — " + joker.description, COLOR_TEXT, 13)
 
 func _refresh_paused_scene_jokers() -> void:
 	if _paused_scene != null and _paused_scene.has_method("_update_joker_display"):
@@ -258,6 +279,11 @@ func _show_menu_panel() -> void:
 func _on_main_menu() -> void:
 	_resume()
 	get_tree().change_scene_to_file("res://scenes/screens/MainMenu.tscn")
+
+func _on_world_map() -> void:
+	GameManager.current_area = "royalhall"
+	_resume()
+	get_tree().change_scene_to_file("res://scenes/screens/ExploreMenu.tscn")
 
 func _on_quit() -> void:
 	_resume()

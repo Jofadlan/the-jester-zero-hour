@@ -9,12 +9,15 @@ var _index: int = 0
 
 const SLIDES: Array[String] = [
 	"*Suara muncul dari tempat yang tidak bisa kau tunjuk...*\n\n\"Selamat datang, Jester.\n\nKau baru saja menyaksikan dunia hancur. Dan kini kau kembali — dua puluh tahun sebelumnya — dengan ingatan yang seharusnya tidak kau miliki.\"",
-	"\"Bergeraklah dengan Tombol Panah atau WASD.\n\nJika ada NPC di dekatmu, indikator [E] akan muncul. Tekan E untuk berbicara.\n\nMereka belum tahu apa yang kau tahu. Jaga itu.\"",
+	"*Kau terbangun di lantai dingin aula kerajaan. Suara para bangsawan yang tertawa — tawa merendahkan, yang biasa kau dengar setiap hari sebagai pelawak istana.*\n\n\"Mereka belum tahu apa yang kau tahu. Jaga itu.\"",
+	"\"Bergeraklah dengan Tombol Panah atau WASD.\n\nJika ada NPC di dekatmu, indikator [E] akan muncul. Tekan E untuk berbicara.\n\nDi siang hari kau adalah Jester. Di malam hari, kau belajar menjadi hal lain.\"",
 	"\"Kau akan bertarung. Bukan dengan pedang — dengan kartu.\n\nBentuk kombinasi poker terbaik dari 7 kartu yang diberikan. Skor terakumulasi hingga mencapai target.\n\nJika gagal... ada konsekuensinya.\"",
 	"*Suara itu memudar, hampir seperti tidak pernah ada*\n\n\"Aku tidak bisa memberitahumu apa yang benar. Tidak ada yang bisa.\n\nYang bisa kulakukan hanya menemanimu — sampai kau tidak membutuhkanku lagi.\n\nAtau sampai semuanya berakhir. Lagi.\""
 ]
 
 func _ready() -> void:
+	if MusicManager != null:
+		MusicManager.play_track("tutorial")
 	if GameManager.tutorial_done:
 		_go_to_royal_hall()
 		return

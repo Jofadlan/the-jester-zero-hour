@@ -13,6 +13,22 @@ static func create() -> BossData:
 
 static func create_narrative_phases() -> Array:
 	return [
+		# Pre-boss — setelah 1 hand: cermin pilihan (Act 3)
+		NarrativePhase.new(0, 1,
+			"Di ambang pintu penjara, cermin itu bertanya:\n\n" +
+			"\"Siapa yang kau tuju di sini — Knight yang menyelamatkan, atau Jester yang menonton?\"",
+			[
+				NarrativePhase.Choice.new(
+					"\"Aku datang sebagai diriku sendiri.\"",
+					-3
+				),
+				NarrativePhase.Choice.new(
+					"\"Aku datang untuk menghancurkan cermin ini.\"",
+					8
+				),
+			]
+		),
+
 		# Stage 1 — setelah 2 hands
 		NarrativePhase.new(0, 2,
 			"Di tengah duel, bayangan itu berhenti.\n\n" +

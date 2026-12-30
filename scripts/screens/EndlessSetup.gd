@@ -10,6 +10,8 @@ var _list_box: VBoxContainer
 var _btn_start: Button
 
 func _ready() -> void:
+	if MusicManager != null:
+		MusicManager.play_track("menu")
 	_build_ui()
 
 func _build_ui() -> void:
@@ -39,6 +41,22 @@ func _build_ui() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_color_override("font_color", Color(0.72, 0.66, 0.56, 1.0))
 	vbox.add_child(info)
+
+	var lb_label := Label.new()
+	lb_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb_label.add_theme_font_size_override("font_size", 13)
+	lb_label.add_theme_color_override("font_color", Color(0.788, 0.573, 0.165, 1.0))
+	var best := GameManager.get_endless_best()
+	if best.is_empty():
+		lb_label.text = "Papan Skor Endless: belum ada rekor."
+	else:
+		var parts: Array[String] = []
+		for i in GameManager.endless_leaderboard.size():
+			var entry: Dictionary = GameManager.endless_leaderboard[i]
+			parts.append("#" + str(i + 1) + " Stage " + str(int(entry["stage"])) + " · " + str(int(entry["score"])) + " pts")
+		lb_label.text = "Papan Skor Endless:  " + "   ".join(parts)
+	vbox.add_child(lb_label)
+	lb_label.set_meta(&"endless_leaderboard_label", true)
 
 	_slot_label = Label.new()
 	_slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
